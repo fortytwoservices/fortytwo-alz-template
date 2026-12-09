@@ -206,21 +206,26 @@ if [[ $gh_plan == enterprise ]]; then
   [[ -n $reviewer_teams || -n $reviewer_users ]] || die "On GitHub Enterprise every apply needs a reviewer."
 fi
 
-echo "   The two GitHub Apps, made in the browser (docs/launchpad-setup.md, step 2). Enter skips a key that is set already."
+echo "   The GitHub Apps (docs/launchpad-setup.md, step 2). Enter skips a key that is set already."
 ask deploy_app_id "Deploy App: client ID" "$(gh variable get GH_APP_CLIENT_ID -R "$repo" 2>/dev/null || true)" '^Iv[0-9A-Za-z.]+$' \
   "A GitHub App client ID starts with Iv."
 ask deploy_app_key "Deploy App: private key file (.pem)" "" '.*'
 ask sync_app_id "Sync App: client ID" "$(gh variable get FORTYTWO_SYNC_APP_CLIENT_ID -R "$repo" 2>/dev/null || true)" '^Iv[0-9A-Za-z.]+$' \
   "A GitHub App client ID starts with Iv."
 ask sync_app_key "Sync App: private key file (.pem)" "" '.*'
-for key in "$deploy_app_key" "$sync_app_key"; do
+ask read_app_id "Fortytwo's read App: client ID" "$(gh variable get FORTYTWO_READ_APP_CLIENT_ID -R "$repo" 2>/dev/null || true)" \
+  '^Iv[0-9A-Za-z.]+$' "A GitHub App client ID starts with Iv. Fortytwo gives it, with this customer's key."
+ask read_app_key "Fortytwo's read App: this customer's private key file (.pem)" "" '.*'
+for key in "$deploy_app_key" "$sync_app_key" "$read_app_key"; do
   [[ -z $key || -f ${key/#\~/$HOME} ]] || die "No file $key."
 done
 deploy_app_key=${deploy_app_key/#\~/$HOME}
 sync_app_key=${sync_app_key/#\~/$HOME}
+read_app_key=${read_app_key/#\~/$HOME}
 gh secret list -R "$repo" --json name --jq '.[].name' >"$tmp/secrets"
 [[ -n $deploy_app_key ]] || grep -qx GH_APP_PRIVATE_KEY "$tmp/secrets" || die "The deploy App's private key is not set yet: give its file."
 [[ -n $sync_app_key ]] || grep -qx FORTYTWO_SYNC_APP_PRIVATE_KEY "$tmp/secrets" || die "The sync App's private key is not set yet: give its file."
+[[ -n $read_app_key ]] || grep -qx FORTYTWO_READ_APP_PRIVATE_KEY "$tmp/secrets" || die "Fortytwo's read App key is not set yet: give its file."
 
 # Launchpad's names (launchpad/locals.tf). The state account's name must be free in all of Azure.
 rg=rg-$prefix-launchpad
@@ -426,11 +431,15 @@ step "6. GitHub: $repo"
 
 change "variable GH_APP_CLIENT_ID" gh variable set GH_APP_CLIENT_ID -R "$repo" -b "$deploy_app_id"
 change "variable FORTYTWO_SYNC_APP_CLIENT_ID" gh variable set FORTYTWO_SYNC_APP_CLIENT_ID -R "$repo" -b "$sync_app_id"
+change "variable FORTYTWO_READ_APP_CLIENT_ID" gh variable set FORTYTWO_READ_APP_CLIENT_ID -R "$repo" -b "$read_app_id"
 if [[ -n $deploy_app_key ]]; then
   change "secret GH_APP_PRIVATE_KEY" gh secret set GH_APP_PRIVATE_KEY -R "$repo" <"$deploy_app_key"
 fi
 if [[ -n $sync_app_key ]]; then
   change "secret FORTYTWO_SYNC_APP_PRIVATE_KEY" gh secret set FORTYTWO_SYNC_APP_PRIVATE_KEY -R "$repo" <"$sync_app_key"
+fi
+if [[ -n $read_app_key ]]; then
+  change "secret FORTYTWO_READ_APP_PRIVATE_KEY" gh secret set FORTYTWO_READ_APP_PRIVATE_KEY -R "$repo" <"$read_app_key"
 fi
 
 # Made once. Launchpad takes them over and sets their reviewers from customer.yaml, so an existing one is left alone.
@@ -551,8 +560,8 @@ fi
 step "Done"
 cat <<EOF
    Next:
-   1. Check that both GitHub Apps are installed on $repo (and, while Fortytwo's repo is internal, the sync App on
-      fortytwo-alz-template too).
+   1. Check that the deploy App and the sync App are installed on $repo. Then delete the .pem files, or keep them
+      in a password manager: GitHub has its own copy now.
    2. Commit config/customer.yaml and push it to main. That starts launchpad's first run: its plan imports what this
       script made, and its apply waits for a reviewer in launchpad-apply.
 EOF
