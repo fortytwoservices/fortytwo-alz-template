@@ -131,7 +131,8 @@ jobs:
           permission-members: read
           permission-metadata: read
           permission-secrets: read
-          permission-variables: read
+          # GitHub's name is actions_variables. The action has no input for it and warns, but passes it on.
+          permission-actions-variables: read
 
       - name: Terraform - Format
         run: terraform fmt -check -recursive
