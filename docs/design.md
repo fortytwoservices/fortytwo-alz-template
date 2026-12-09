@@ -74,7 +74,9 @@ landingzones/
   - their environment variables;
   - the Azure identities for plan and apply, with federated credentials that trust only their own GitHub
     environment;
-  - the Entra groups for reader and owner, plus any extra groups and roles the YAML asks for;
+  - its own Entra groups, one for each key under `access_entra_groups` (`owner`, `contributor`, `reader`), each with
+    that role on the landing zone's subscription, the members listed under it, and the landing zone's `owner` as
+    the group's owner;
   - the spoke network: VNet, subnets, NSGs and route table, and its peering to the hub.
 
 ## 5. Landing zone repo (`app1`)
@@ -255,8 +257,8 @@ exactly the reviewed changes. Details: `workflows.md`.
   limits which roles it may assign, rather than Owner.
 - **GitHub Apps:** one App for sync (platform repo: contents, pull requests, workflows) and a separate one for
   vending (create repos, administration, environments, variables, workflow files), for least privilege.
-- **Graph permissions** for vending's identity to create groups: `Group.Create`, and ownership of the groups it
-  creates, rather than `Group.ReadWrite.All`.
+- **Graph permissions** for vending's identity: `Group.Create`, and ownership of the groups it creates, rather than
+  `Group.ReadWrite.All`; and `User.ReadBasic.All`, to find members and owners by UPN.
 - **To verify on a test org:**
   - Dependabot pull requests can get an OIDC token and read `vars` for the plan;
   - Dependabot updates Terraform git `?ref=` tags as expected, and grouping works;

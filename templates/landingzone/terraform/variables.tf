@@ -42,7 +42,7 @@ variable "landingzone" {
     })
 
     resource_groups = map(string)           # vending's groups by purpose (network, identity, state): resource ID
-    groups          = optional(map(string)) # the Entra groups by role (reader, owner, extras): object ID
+    groups          = optional(map(string)) # this landing zone's Entra groups by key (owner, contributor, reader): object ID
     tags            = map(string)           # the tags vending gives what it makes; give your resources the same
   })
 }

@@ -1,7 +1,7 @@
 # app1 in dev. The folder is the workload, and gives one repo: app1. The file name, minus "app1-", is the
 # environment: dev. Schema: docs/configuration.md (draft).
 
-owner: app1-team@fortytwo.example
+owner: app1-lead@fortytwo.example   # a user (UPN): the Owner tag, and owner of this landing zone's Entra groups
 archetype: corp
 region: norwayeast
 network:
@@ -12,6 +12,14 @@ network:
   subnets:
     workload: 25            # the workload's VMs, NICs and integrations: 123 usable addresses
     private_endpoints: 26   # one address per private endpoint (more for some, such as multi-region Cosmos DB): 59 usable
-access:
-  reader: true
-  owner: true
+# This landing zone's Entra groups: each key listed makes one group, grp-<prefix>-app1-dev-<key>, with the role of
+# the same name on this landing zone's subscription. A key left out, or commented out, makes no group.
+# Keys: owner, contributor, reader. Under each, its members: users (UPN), or groups and service principals
+# (object ID). An empty list makes the group with no members.
+access_entra_groups:
+  owner:
+    - app1-lead@fortytwo.example
+  # contributor:
+  #   - app1-developer@fortytwo.example
+  reader:
+    - app1-developer@fortytwo.example

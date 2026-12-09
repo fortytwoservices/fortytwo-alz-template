@@ -32,8 +32,28 @@ Read by launchpad, platform and vending. A key added in a later release must be 
   - a spoke network;
   - plan and apply identities;
   - its own state;
-  - Entra groups (reader, owner, and any extras under `access`);
+  - its Entra groups, from `access_entra_groups` (below);
   - the GitHub environments `<workload>-<env>-plan` and `<workload>-<env>-apply` in the workload's repo.
+
+**`owner`**: a user's UPN. It becomes the `Owner` tag, and the owner of the landing zone's Entra groups.
+
+**`access_entra_groups`**: the landing zone's own Entra groups, made by vending when the landing zone is made.
+- **Each key listed makes one group** named `grp-<prefix>-<workload>-<env>-<key>`. The group gets the built-in role of
+  the same name on the landing zone's subscription. A key left out, or commented out, makes no group, and taking a key
+  out deletes its group.
+- **The keys:** `owner` (Owner), `contributor` (Contributor) and `reader` (Reader). Any other key is refused.
+- **Under each key, its members:** users by UPN, or groups and service principals by object ID. An empty list makes
+  the group with no members.
+- **Owners of each group:** the landing zone's `owner`, and vending's apply identity, which created it and keeps it.
+
+```yaml
+owner: app1-lead@fortytwo.example
+access_entra_groups:
+  owner:
+    - app1-lead@fortytwo.example
+  reader:
+    - app1-developer@fortytwo.example
+```
 
 See `landingzones/app1/` for an example. Still open: how address ranges are given, how names stay stable, where
 firewall rules live, and the promotion order (`design.md`, open items).

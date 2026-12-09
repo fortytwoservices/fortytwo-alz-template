@@ -61,7 +61,7 @@ files it writes into them. Give the App all of these permissions when you create
 
 | What | To | Who grants it | Why not launchpad |
 |---|---|---|---|
-| Graph app role `Group.Create` | `id-<prefix>-vending-apply` | Privileged Role Administrator | For launchpad to grant Graph app roles it would need `AppRoleAssignment.ReadWrite.All`, which lets it grant itself anything in Entra. |
+| Graph app roles `Group.Create` (make the landing zones' groups and manage the ones it made) and `User.ReadBasic.All` (find members and owners by UPN) | `id-<prefix>-vending-apply` | Privileged Role Administrator | For launchpad to grant Graph app roles it would need `AppRoleAssignment.ReadWrite.All`, which lets it grant itself anything in Entra. |
 | Subscription creator (EA: enrollment account; MCA: invoice section) | `id-<prefix>-vending-apply` | Billing owner | Billing roles sit outside Azure RBAC. |
 
 ## Step by step
@@ -191,7 +191,7 @@ git remote add origin https://github.com/<org>/<repo>.git && git push -u origin 
 3. Approve the apply. From then on, `main` changes only through pull requests.
 
 **10. Finish by hand, then check.**
-- Grant `Group.Create` to `id-<prefix>-vending-apply` (Privileged Role Administrator) and the subscription creator
+- Grant `Group.Create` and `User.ReadBasic.All` to `id-<prefix>-vending-apply` (Privileged Role Administrator) and the subscription creator
   role (billing owner). See the table above.
 - Check that the repo now has the `platform-plan`, `platform-apply`, `vending-plan` and `vending-apply`
   environments, each with its variables, and the repository variable `LAUNCHPAD_READY`.
