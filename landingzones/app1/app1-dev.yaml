@@ -1,6 +1,9 @@
 # app1 in dev. The folder is the workload, and gives one repo: app1. The file name, minus "app1-", is the
 # environment: dev. Schema: docs/configuration.md (draft).
 
+# This landing zone's subscription: made by the customer under their own billing, and moved by hand into
+# <top>-unused-subscriptions before this file is merged. Vending moves it into the landing zone's management group.
+subscription_id: 00000000-0000-0000-0000-000000000011
 owner: app1-lead@fortytwo.example   # a user (UPN): the Owner tag, and owner of this landing zone's Entra groups
 archetype: corp
 region: norwayeast

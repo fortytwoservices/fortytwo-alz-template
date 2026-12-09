@@ -69,6 +69,9 @@ landingzones/
   - the landing zone repo, created from the folder name.
 
   For each environment:
+  - the subscription named in the file (`subscription_id`). Vending never creates subscriptions: the customer makes
+    them under their own billing, and a person moves each into `<top>-unused-subscriptions`. Vending moves it from
+    there into the landing zone's management group, by its archetype;
   - the caller workflow in the landing zone repo;
   - the GitHub environments `<workload>-<env>-plan` and `<workload>-<env>-apply`;
   - their environment variables;
