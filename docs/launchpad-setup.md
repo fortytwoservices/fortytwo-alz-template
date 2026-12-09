@@ -24,14 +24,17 @@ The permissions below follow from this scope (draft assumptions, to confirm).
   set them up.
 
 **In Azure:**
-- the managed identities for platform and vending, plan and apply for each, with federated credentials trusting
-  their GitHub environment;
+- the managed identities for platform, plan and apply, and federated credentials for platform's and vending's
+  identities, each trusting its own GitHub environment. The vending identities themselves are made by hand
+  (step 5) and imported;
 - the role assignments those identities need (the list at the end);
 - a state container each for platform and vending, in launchpad's state account.
 
-**Imported on the first run** (`launchpad/imports.tf`): launchpad's resource group, state account and container, its
-two identities and their federated credentials, and the environments `launchpad-plan` and `launchpad-apply` with
-their variables. Never managed by launchpad: its own role assignments (step 6), and launchpad-apply's branch rule and
+**Imported on the first run** (`launchpad/imports.tf`): launchpad's resource group, state account and container; its
+two identities and their federated credentials; the two vending identities (made by hand for their Graph permissions,
+step 5); and the environments `launchpad-plan` and `launchpad-apply` with their variables. Launchpad then gives the
+vending identities their federated credentials and Azure roles, like platform's. Never managed by launchpad: its own
+role assignments, the vending identities' Graph and billing roles (step 6), and launchpad-apply's branch rule and
 launchpad's `TFPLAN_PASSPHRASE` (step 2).
 
 **Not launchpad:**
@@ -57,11 +60,13 @@ environment must allow `main` only and require a reviewer.
 Vending uses the same deploy App to make the landing zone repos. It also needs Contents and Workflows (write), for the
 files it writes into them. Give the App all of these permissions when you create it.
 
-**Granted by hand after the first apply, never by launchpad:**
+**Granted by hand in setup (step 6), never by launchpad.** The vending identities are made by hand for this (step 5),
+so they have these rights from the start, and launchpad imports them.
 
 | What | To | Who grants it | Why not launchpad |
 |---|---|---|---|
-| Graph app roles `Group.Create` (make the landing zones' groups and manage the ones it made) and `User.ReadBasic.All` (find members and owners by UPN) | `id-<prefix>-vending-apply` | Privileged Role Administrator | For launchpad to grant Graph app roles it would need `AppRoleAssignment.ReadWrite.All`, which lets it grant itself anything in Entra. |
+| Graph app roles `Group.Create` (make the landing zones' groups and manage the ones it made) and `User.ReadBasic.All` (find members and owners by UPN) | `id-<prefix>-vending-apply` | Privileged Role Administrator (or the Global Administrator of step 3) | To grant Graph app roles, launchpad would need `AppRoleAssignment.ReadWrite.All`, which lets it grant itself anything in Entra, Global Administrator included. |
+| Graph app roles `Group.Read.All` and `User.ReadBasic.All` | `id-<prefix>-vending-plan` | The same | The same. The plan reads the landing zones' groups and their members. |
 | Subscription creator (EA: enrollment account; MCA: invoice section) | `id-<prefix>-vending-apply` | Billing owner | Billing roles sit outside Azure RBAC. |
 
 ## Step by step
@@ -122,8 +127,9 @@ az storage account blob-service-properties update -n st<prefix>launchpad -g rg-<
 az storage container create -n launchpad --account-name st<prefix>launchpad --auth-mode login
 ```
 
-**5. Create the two launchpad identities and their federated credentials.** GitHub's subject prefix for the repo
-(its immutable form, `repo:<org>@<org-id>/<repo>@<repo-id>`) comes from GitHub, and launchpad uses the same form.
+**5. Create the launchpad identities with their federated credentials, and the vending identities.** GitHub's subject
+prefix for the repo (its immutable form, `repo:<org>@<org-id>/<repo>@<repo-id>`) comes from GitHub, and launchpad uses
+the same form. The vending identities get no credential here: launchpad adds them.
 ```bash
 prefix=$(gh api repos/<org>/<repo>/actions/oidc/customization/sub --jq .sub_claim_prefix)
 for id in plan apply; do
@@ -132,6 +138,7 @@ for id in plan apply; do
     --identity-name id-<prefix>-launchpad-$id -g rg-<prefix>-launchpad \
     --issuer https://token.actions.githubusercontent.com --audiences api://AzureADTokenExchange \
     --subject "$prefix:environment:launchpad-$id"
+  az identity create -n id-<prefix>-vending-$id -g rg-<prefix>-launchpad
 done
 ```
 If the prefix isn't the `@<id>` form, turn on immutable subjects for the repo or org before going on.
@@ -147,6 +154,24 @@ az role assignment create --assignee-object-id $apply --assignee-principal-type 
 az role assignment create --assignee-object-id $plan  --assignee-principal-type ServicePrincipal --role Reader --scope $mg
 az role assignment create --assignee-object-id $plan  --assignee-principal-type ServicePrincipal --role "Storage Blob Data Reader" --scope $st
 ```
+Then the vending identities' Graph permissions, as a Privileged Role Administrator or the Global Administrator of
+step 3:
+```bash
+graph=00000003-0000-0000-c000-000000000000
+graph_sp=$(az ad sp show --id $graph --query id -o tsv)
+grant() { # identity, Graph permission
+  pid=$(az identity show -n id-<prefix>-$1 -g rg-<prefix>-launchpad --query principalId -o tsv)
+  role=$(az ad sp show --id $graph --query "appRoles[?value=='$2'].id" -o tsv)
+  az rest -m POST -u https://graph.microsoft.com/v1.0/servicePrincipals/$pid/appRoleAssignments \
+    -b "{\"principalId\":\"$pid\",\"resourceId\":\"$graph_sp\",\"appRoleId\":\"$role\"}"
+}
+grant vending-apply Group.Create
+grant vending-apply User.ReadBasic.All
+grant vending-plan Group.Read.All
+grant vending-plan User.ReadBasic.All
+```
+And the billing owner gives `id-<prefix>-vending-apply` the subscription creator role: on the EA enrollment account, or
+the MCA invoice section (Cost Management + Billing, Access control).
 
 **7. Set the GitHub environment variables** on `launchpad-plan` and `launchpad-apply`.
 ```bash
@@ -186,13 +211,11 @@ git remote add origin https://github.com/<org>/<repo>.git && git push -u origin 
 **9. The first launchpad run** starts with that push.
 1. The workflow Launchpad (`launchpad.yml`) plans in `launchpad-plan`, then waits for a reviewer in
    `launchpad-apply`. Platform and vending don't run yet: they wait for `LAUNCHPAD_READY`.
-2. The plan should show imports for what steps 2, 4, 5 and 7 made. Everything else is new: this repo's setup, and
+2. The plan should show imports for what steps 2, 4, 5 and 7 made, the vending identities included. Everything else is new: this repo's setup, and
    the identities, state, role assignments and GitHub environments for platform and vending.
 3. Approve the apply. From then on, `main` changes only through pull requests.
 
-**10. Finish by hand, then check.**
-- Grant `Group.Create` and `User.ReadBasic.All` to `id-<prefix>-vending-apply` (Privileged Role Administrator) and the subscription creator
-  role (billing owner). See the table above.
+**10. Check.**
 - Check that the repo now has the `platform-plan`, `platform-apply`, `vending-plan` and `vending-apply`
   environments, each with its variables, and the repository variable `LAUNCHPAD_READY`.
 - Platform's first run comes next: run the Platform workflow by hand (`apply`), then Vending.

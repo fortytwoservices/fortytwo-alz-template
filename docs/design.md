@@ -257,8 +257,10 @@ exactly the reviewed changes. Details: `workflows.md`.
   limits which roles it may assign, rather than Owner.
 - **GitHub Apps:** one App for sync (platform repo: contents, pull requests, workflows) and a separate one for
   vending (create repos, administration, environments, variables, workflow files), for least privilege.
-- **Graph permissions** for vending's identity: `Group.Create`, and ownership of the groups it creates, rather than
-  `Group.ReadWrite.All`; and `User.ReadBasic.All`, to find members and owners by UPN.
+- **Graph permissions** for vending's identities, granted by hand in setup, so launchpad needs no rights in Entra:
+  apply `Group.Create` (and ownership of the groups it creates, rather than `Group.ReadWrite.All`) and
+  `User.ReadBasic.All`; plan `Group.Read.All` and `User.ReadBasic.All`. The vending identities are made by hand for
+  this, and launchpad imports them.
 - **To verify on a test org:**
   - Dependabot pull requests can get an OIDC token and read `vars` for the plan;
   - Dependabot updates Terraform git `?ref=` tags as expected, and grouping works;

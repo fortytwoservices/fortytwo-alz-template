@@ -1,4 +1,4 @@
-# The pipeline identities: plan and apply for launchpad (made by hand, imported), platform and vending. Each trusts
+# The pipeline identities: plan and apply for launchpad and vending (made by hand, imported) and platform. Each trusts
 # exactly one GitHub environment of this repo, of the same name: the plan identity <root>-plan, which any branch may
 # use, and the apply identity <root>-apply, which only main may use, after review.
 
