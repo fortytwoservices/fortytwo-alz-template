@@ -58,6 +58,14 @@ credential trusts only its own environment.
 Workflows and checks read their configuration from `.github/config/` (its README lists the files). It is synced with
 the workflows, except release-please's, which only Fortytwo's repo uses.
 
+## Releases
+
+`release.yml` cuts releases with release-please from conventional commits (`.github/config/release-please.json`).
+- **0.x until the product is ready for customers.** The first release is 0.1.0. While on 0.x, a `feat` or a breaking
+  change bumps the minor version, and a `fix` the patch.
+- **1.0.0 marks the first customer deployment.** Cut it on purpose, with a `Release-As: 1.0.0` footer in a commit
+  message.
+
 ## Sync
 
 The customer's repo pulls from Fortytwo's public repo; Fortytwo has no access to customer repos.
