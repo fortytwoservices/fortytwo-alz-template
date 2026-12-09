@@ -35,7 +35,7 @@ locals {
 # connectivity subscription.
 resource "azapi_resource" "hub_peering" {
   type      = "Microsoft.Authorization/roleDefinitions@2022-04-01"
-  name      = uuidv5("url", "fortytwo-alz/${local.customer.top_management_group}/hub-peering")
+  name      = uuidv5("url", "fortytwo-alz/${local.top_id}/hub-peering")
   parent_id = local.connectivity
   body = {
     properties = {
@@ -62,7 +62,7 @@ resource "azapi_resource" "role_assignment" {
 
   type = "Microsoft.Authorization/roleAssignments@2022-04-01"
   # Azure cannot change an assignment's principal, so a new principal makes a new assignment.
-  name      = uuidv5("url", "fortytwo-alz/${local.customer.top_management_group}/launchpad/${each.key}/${azapi_resource.identity[each.value.identity].output.properties.principalId}")
+  name      = uuidv5("url", "fortytwo-alz/${local.top_id}/launchpad/${each.key}/${azapi_resource.identity[each.value.identity].output.properties.principalId}")
   parent_id = each.value.scope
   body = {
     properties = {

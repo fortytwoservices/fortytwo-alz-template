@@ -168,7 +168,7 @@ default_repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null
 default_org=$(yaml_value github.organization); default_org=${default_org:-${default_repo%%/*}}
 default_name=$(yaml_value github.repository); default_name=${default_name:-${default_repo#*/}}
 
-ask name "Customer name (the top management group's display name)" "$(yaml_value name)" '.+'
+ask name "Customer name" "$(yaml_value name)" '^[^"]+$' "A name, without double quotes."
 ask prefix "Prefix: 2 to 8 lower-case letters and digits, in every name" "$(yaml_value prefix)" \
   '^[a-z0-9]{2,8}$' "2 to 8 lower-case letters and digits."
 ask tenant_id "Tenant ID" "$(yaml_value tenant_id)" "$GUID" "A tenant ID is a GUID."
@@ -177,8 +177,16 @@ ask tenant_id "Tenant ID" "$(yaml_value tenant_id)" "$GUID" "A tenant ID is a GU
 default_region=$(yaml_value primary_region)
 ask region "Primary region" "${default_region:-norwayeast}" '^[a-z0-9]+$'
 [[ -n $(az account list-locations --query "[?name=='$region'].name" -o tsv) ]] || die "$region is not an Azure region."
+# The top group's display name; its ID is the same, with hyphens for spaces.
 default_top=$(yaml_value top_management_group)
-ask top "Top management group ID" "${default_top:-$prefix}" '^[A-Za-z0-9._()-]{1,90}$'
+while true; do
+  ask top_name "Top management group: display name (its ID is the same, with - for spaces)" "${default_top:-$name}" \
+    '^[^"]+$' "A name, without double quotes."
+  top=${top_name// /-}
+  [[ $top =~ ^[A-Za-z0-9._()-]{1,90}$ && $top != *. ]] && break
+  echo "   Its ID would be $top: an ID may hold only letters, digits and - _ . ( ), at most 90, not ending in a period."
+  default_top=""
+done
 ask parent "Its parent: an existing management group ID, or Enter for the tenant root" "" '^[A-Za-z0-9._()-]{0,90}$'
 
 # identity is optional: - (or Enter, with no default) while identity isn't deployed.
@@ -266,7 +274,7 @@ identities="launchpad-plan launchpad-apply vending-plan vending-apply"
 step "Ready"
 cat <<EOF
    Customer          $name ($prefix), tenant $tenant_id, $region
-   Management group  $top, under ${parent:-the tenant root}, holding the platform subscriptions ($platform_roles)
+   Management group  $top_name ($top), under ${parent:-the tenant root}, holding the platform subscriptions ($platform_roles)
    Launchpad         $rg and $st in management ($sub_management)
    Identities        id-$prefix-launchpad-plan, -launchpad-apply, -vending-plan, -vending-apply
    GitHub            $repo: environments launchpad-plan and launchpad-apply, the Apps' variables and secrets
@@ -277,10 +285,14 @@ $DRY_RUN || confirm "Go ahead?" || die "Nothing was changed."
 
 step "1. The top management group"
 
-if az account management-group show --name "$top" --only-show-errors >/dev/null 2>&1; then
+current_display=$(az account management-group show --name "$top" --query displayName -o tsv --only-show-errors 2>/dev/null || true)
+if [[ $current_display == "$top_name" ]]; then
   ok "$top exists"
+elif [[ -n $current_display ]]; then
+  change "display name of $top: $current_display -> $top_name" \
+    az account management-group update --name "$top" --display-name "$top_name" --only-show-errors
 else
-  args=(--name "$top" --display-name "$name")
+  args=(--name "$top" --display-name "$top_name")
   [[ -n $parent ]] && args+=(--parent "$parent")
   change "management group $top" az account management-group create "${args[@]}" --only-show-errors ||
     die "Could not create $top. Creating a management group may need rights at the tenant root: as a Global Administrator, turn on access management for Azure resources (Entra ID, Properties), sign in again, and run this again."
@@ -540,11 +552,11 @@ cat >"$tmp/customer.yaml" <<EOF
 # The customer: read by launchpad, platform and vending (docs/configuration.md). Written by launchpad/prepare.sh;
 # yours to change from here on.
 
-name: $name
+name: "$name"
 prefix: $(printf '%-26s' "\"$prefix\"")# the customer's code in every name (quoted: 42 is a number to YAML)
 tenant_id: $tenant_id
 primary_region: $region
-top_management_group: $(printf '%-12s' "\"$top\"")# made by launchpad/prepare.sh
+top_management_group: "$top_name"   # display name, made by launchpad/prepare.sh; its ID: the same, - for spaces
 
 subscriptions:
   management: $(lower "$sub_management")

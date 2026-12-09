@@ -24,8 +24,11 @@ locals {
   }
   management   = local.subscriptions.management
   connectivity = local.subscriptions.connectivity
-  top_group    = "/providers/Microsoft.Management/managementGroups/${local.customer.top_management_group}"
-  tags         = { ManagedBy = "fortytwo-alz", Component = "launchpad" }
+  # The top group: its display name, by default the customer's name; its ID, the same with hyphens for spaces.
+  top_name  = tostring(try(local.customer.top_management_group, local.customer.name))
+  top_id    = replace(local.top_name, " ", "-")
+  top_group = "/providers/Microsoft.Management/managementGroups/${local.top_id}"
+  tags      = { ManagedBy = "fortytwo-alz", Component = "launchpad" }
 
   # What launchpad/prepare.sh made before the first run, in the management subscription. launchpad: in customer.yaml
   # overrides the names: prepare.sh writes the state account's there when its default name is taken.
@@ -90,6 +93,10 @@ resource "terraform_data" "customer" {
         can(regex("^[0-9a-fA-F-]{36}$", local.customer.subscriptions[name])) && !startswith(local.customer.subscriptions[name], "00000000-0000-0000-0000-")
       ])
       error_message = "customer.yaml: subscriptions needs the IDs of management and connectivity (identity is optional)."
+    }
+    precondition {
+      condition     = can(regex("^[A-Za-z0-9._()-]{1,90}$", local.top_id)) && !endswith(local.top_id, ".")
+      error_message = "customer.yaml: the top management group's ID, ${local.top_id}, may hold only letters, digits and - _ . ( ), at most 90, not ending in a period."
     }
     precondition {
       condition     = can(regex("^[0-9a-fA-F-]{36}$", local.tenant_id))
