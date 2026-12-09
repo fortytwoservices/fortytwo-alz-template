@@ -69,5 +69,6 @@ jobs:
       environment: launchpad
       working_directory: launchpad
       github_app: true
+      seed_states: platform/platform.tfstate vending/vending.tfstate # read-only plans need a state to start from
       tf_log_level: ${{ inputs.tf_log_level || 'OFF' }}
     secrets: inherit

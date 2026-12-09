@@ -11,7 +11,7 @@ and a combined caller that runs environments in order. Every action is pinned to
 | `platform.yml` | yes | by hand only, for now (its triggers are commented out until platform is built) | The same for platform, once `LAUNCHPAD_READY` is set |
 | `vending.yml` | yes | by hand only, for now (as platform) | The same for vending, once `LAUNCHPAD_READY` is set |
 | `_tf-plan.yml` | yes | called | Format, init, validate, and plan with `-detailed-exitcode`. Comments the plan on the pull request and writes it to the run page. On `main`, when an apply is wanted, keeps the plan as a GPG-encrypted artifact |
-| `_tf-apply.yml` | yes | called | Applies exactly that plan file, on `main`, in the apply environment |
+| `_tf-apply.yml` | yes | called | Applies exactly that plan file, on `main`, in the apply environment. With `seed_states`, then writes an empty state for each listed state that is missing (launchpad: platform's and vending's) |
 | `sync.yml` | yes | weekdays; by hand | Offers the newest Fortytwo release as a pull request (below) |
 | `fortytwo-files.yml` | yes | every pull request and push to `main` | Fails if a file a release put here was changed |
 | `release.yml` | no, Fortytwo only | push to `main` in Fortytwo's repo | release-please, then packs and attests the release archive |
