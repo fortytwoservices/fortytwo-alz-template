@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.3.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.2.0...v0.3.0) (2026-12-09)
+
+
+### ⚠ BREAKING CHANGES
+
+* **launchpad:** a launchpad deployed with the default state account name st<prefix>launchpad must set launchpad.storage_account in customer.yaml.
+
+### Features
+
+* **launchpad:** a prefix may start with a digit ([4732e65](https://github.com/fortytwoservices/fortytwo-alz-template/commit/4732e6515d7262fd1dec9e263a2c10842851d901))
+* **launchpad:** state account st&lt;prefix&gt;launchpadprod; prepare.sh asks about pull request approvals ([a539cc7](https://github.com/fortytwoservices/fortytwo-alz-template/commit/a539cc7cc203ece37319f19e7386542731841501))
+* **launchpad:** the identity subscription is optional ([feef353](https://github.com/fortytwoservices/fortytwo-alz-template/commit/feef353fe7438fab6ae28f89e4f6eae2f888a7c1))
+* **launchpad:** the top management group is named after the customer ([40549a6](https://github.com/fortytwoservices/fortytwo-alz-template/commit/40549a69eda22964c07c5b5acb436e200cb1294e))
+
 ## [0.2.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.1.0...v0.2.0) (2026-12-09)
 
 
