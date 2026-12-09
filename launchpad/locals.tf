@@ -27,7 +27,7 @@ locals {
   # overrides the names: prepare.sh writes the state account's there when its default name is taken.
   launchpad = {
     resource_group  = try(local.customer.launchpad.resource_group, "rg-${local.prefix}-launchpad")
-    storage_account = try(local.customer.launchpad.storage_account, "st${local.prefix}launchpad")
+    storage_account = try(local.customer.launchpad.storage_account, "st${local.prefix}launchpadprod")
     location        = try(local.customer.launchpad.location, local.region)
   }
   resource_group_id = "${local.management}/resourceGroups/${local.launchpad.resource_group}"

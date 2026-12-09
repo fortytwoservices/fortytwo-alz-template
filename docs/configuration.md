@@ -20,7 +20,7 @@ Read by launchpad, platform and vending. A key added in a later release must be 
 | `github.reviewers` | on Enterprise | `teams` (slugs) and `users` (logins) who approve each apply. They need access to the repo |
 | `github.required_approvals` | no | Approvals a pull request to `main` needs. Default 1 |
 | `github.admins_bypass` | no | Repository admins may merge without those approvals. Default false |
-| `launchpad` | no | `resource_group`, `storage_account` and `location` of what setup steps 4 and 5 made. Default `rg-<prefix>-launchpad`, `st<prefix>launchpad`, `primary_region` |
+| `launchpad` | no | `resource_group`, `storage_account` and `location` of what setup steps 4 and 5 made. Default `rg-<prefix>-launchpad`, `st<prefix>launchpadprod`, `primary_region` |
 
 ## `landingzones/<workload>/<workload>-<env>.yaml`
 

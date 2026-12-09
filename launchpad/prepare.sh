@@ -90,6 +90,7 @@ ask() {
     if [[ -n $default ]]; then
       read -r -p "   $question [$default]: " answer
       answer=${answer:-$default}
+      [[ $answer == - ]] && answer=""   # "-" clears a default
     else
       read -r -p "   $question: " answer
     fi
@@ -199,12 +200,17 @@ ask gh_plan "GitHub plan: enterprise or team" "${default_plan:-enterprise}" '^(e
 reviewer_teams=""
 reviewer_users=""
 if [[ $gh_plan == enterprise ]]; then
-  echo "   Who approves each apply: teams (slugs) and users (logins), comma-separated. At least one."
+  echo "   Who approves each apply: teams (slugs) and users (logins), comma-separated, - for none. At least one."
   default_users=$(yaml_value github.reviewers.users | tr -d '[] ')
   ask reviewer_teams "Reviewer teams" "$(yaml_value github.reviewers.teams | tr -d '[] ')" '^[A-Za-z0-9_,.-]*$'
   ask reviewer_users "Reviewer users" "${default_users:-$gh_user}" '^[A-Za-z0-9_,-]*$'
   [[ -n $reviewer_teams || -n $reviewer_users ]] || die "On GitHub Enterprise every apply needs a reviewer."
 fi
+default_approvals=$(yaml_value github.required_approvals)
+ask required_approvals "Approvals a pull request to main needs, from someone other than its author" \
+  "${default_approvals:-1}" '^[0-9]+$'
+default_bypass=$(yaml_value github.admins_bypass)
+ask admins_bypass "May repository admins merge without them? true or false" "${default_bypass:-false}" '^(true|false)$'
 
 echo "   The GitHub Apps (docs/launchpad-setup.md, step 2). Enter skips a key that is set already."
 ask deploy_app_id "Deploy App: client ID" "$(gh variable get GH_APP_CLIENT_ID -R "$repo" 2>/dev/null || true)" '^Iv[0-9A-Za-z.]+$' \
@@ -232,7 +238,7 @@ rg=rg-$prefix-launchpad
 step "Launchpad's state account"
 while true; do
   default_st=$(yaml_value launchpad.storage_account)
-  ask st "State account name: 3 to 24 lower-case letters and digits" "${default_st:-st${prefix}launchpad}" '^[a-z0-9]{3,24}$'
+  ask st "State account name: 3 to 24 lower-case letters and digits" "${default_st:-st${prefix}launchpadprod}" '^[a-z0-9]{3,24}$'
   if az storage account show -n "$st" -g "$rg" --subscription "$sub_management" --only-show-errors >/dev/null 2>&1; then
     ok "$st exists in $rg"
     break
@@ -513,9 +519,9 @@ if [[ $gh_plan == enterprise ]]; then
 "
 fi
 launchpad_yaml=""
-if [[ $st != "st${prefix}launchpad" ]]; then
+if [[ $st != "st${prefix}launchpadprod" ]]; then
   launchpad_yaml="
-# What launchpad/prepare.sh made, where its name differs from rg-<prefix>-launchpad and st<prefix>launchpad.
+# What launchpad/prepare.sh made, where its name differs from rg-<prefix>-launchpad and st<prefix>launchpadprod.
 launchpad:
   storage_account: $st"
 fi
@@ -539,8 +545,8 @@ github:
   organization: $gh_org
   repository: $gh_repo
   plan: $gh_plan                # enterprise, or team (no reviewers on environments in private repos)
-${reviewers_yaml}  required_approvals: 1           # approvals a pull request to main needs
-  admins_bypass: false            # repository admins may merge without them${launchpad_yaml}
+${reviewers_yaml}  required_approvals: $(printf '%-12s' "$required_approvals")# approvals a pull request to main needs
+  admins_bypass: $(printf '%-17s' "$admins_bypass")# repository admins may merge without them${launchpad_yaml}
 EOF
 
 if $DRY_RUN; then

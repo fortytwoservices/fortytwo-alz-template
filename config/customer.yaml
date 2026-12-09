@@ -23,8 +23,8 @@ github:
   admins_bypass: false            # repository admins may merge without them
 
 # Optional: the names of what steps 4 and 5 of docs/launchpad-setup.md made, if not rg-<prefix>-launchpad and
-# st<prefix>launchpad in primary_region.
+# st<prefix>launchpadprod in primary_region.
 # launchpad:
 #   resource_group: rg-ftt-launchpad
-#   storage_account: stfttlaunchpad
+#   storage_account: stfttlaunchpadprod
 #   location: norwayeast
