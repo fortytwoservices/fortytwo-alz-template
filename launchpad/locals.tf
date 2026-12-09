@@ -16,12 +16,16 @@ locals {
   required_approvals = try(local.github.required_approvals, 1)
   admins_bypass      = try(local.github.admins_bypass, false)
 
-  tenant_id     = local.customer.tenant_id
-  subscriptions = { for name, id in local.customer.subscriptions : name => "/subscriptions/${lower(id)}" }
-  management    = local.subscriptions.management
-  connectivity  = local.subscriptions.connectivity
-  top_group     = "/providers/Microsoft.Management/managementGroups/${local.customer.top_management_group}"
-  tags          = { ManagedBy = "fortytwo-alz", Component = "launchpad" }
+  tenant_id = local.customer.tenant_id
+  # identity is optional: left out, empty or a placeholder (00000000-0000-0000-0000-...) while identity isn't deployed.
+  subscriptions = {
+    for name, id in local.customer.subscriptions : name => "/subscriptions/${lower(id)}"
+    if name != "identity" || (try(id, null) != null && !startswith(try(id, ""), "00000000-0000-0000-0000-"))
+  }
+  management   = local.subscriptions.management
+  connectivity = local.subscriptions.connectivity
+  top_group    = "/providers/Microsoft.Management/managementGroups/${local.customer.top_management_group}"
+  tags         = { ManagedBy = "fortytwo-alz", Component = "launchpad" }
 
   # What launchpad/prepare.sh made before the first run, in the management subscription. launchpad: in customer.yaml
   # overrides the names: prepare.sh writes the state account's there when its default name is taken.
@@ -81,8 +85,11 @@ resource "terraform_data" "customer" {
       error_message = "customer.yaml: prefix must be 2 to 8 lower-case letters and digits, starting with a letter."
     }
     precondition {
-      condition     = alltrue([for name in ["management", "connectivity", "identity"] : can(regex("^[0-9a-fA-F-]{36}$", local.customer.subscriptions[name]))])
-      error_message = "customer.yaml: subscriptions needs the IDs of management, connectivity and identity."
+      condition = alltrue([
+        for name in ["management", "connectivity"] :
+        can(regex("^[0-9a-fA-F-]{36}$", local.customer.subscriptions[name])) && !startswith(local.customer.subscriptions[name], "00000000-0000-0000-0000-")
+      ])
+      error_message = "customer.yaml: subscriptions needs the IDs of management and connectivity (identity is optional)."
     }
     precondition {
       condition     = can(regex("^[0-9a-fA-F-]{36}$", local.tenant_id))

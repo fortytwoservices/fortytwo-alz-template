@@ -90,10 +90,10 @@ ask() {
     if [[ -n $default ]]; then
       read -r -p "   $question [$default]: " answer
       answer=${answer:-$default}
-      [[ $answer == - ]] && answer=""   # "-" clears a default
     else
       read -r -p "   $question: " answer
     fi
+    [[ $answer == - ]] && answer=""   # "-": none, or clear the default
     if [[ $answer =~ $pattern ]]; then
       printf -v "$var" '%s' "$answer"
       return
@@ -181,14 +181,24 @@ default_top=$(yaml_value top_management_group)
 ask top "Top management group ID" "${default_top:-$prefix}" '^[A-Za-z0-9._()-]{1,90}$'
 ask parent "Its parent: an existing management group ID, or Enter for the tenant root" "" '^[A-Za-z0-9._()-]{0,90}$'
 
+# identity is optional: - (or Enter, with no default) while identity isn't deployed.
+platform_roles="management connectivity"
 for role in management connectivity identity; do
-  ask "sub_$role" "Subscription ID: $role" "$(yaml_value "subscriptions.$role")" "$GUID" "A subscription ID is a GUID."
+  if [[ $role == identity ]]; then
+    ask sub_identity "Subscription ID: identity, or - while identity isn't deployed" "$(yaml_value subscriptions.identity)" \
+      "^\$|$GUID" "A subscription ID is a GUID, or - for none."
+    [[ -n $sub_identity ]] || continue
+    platform_roles+=" identity"
+  else
+    ask "sub_$role" "Subscription ID: $role" "$(yaml_value "subscriptions.$role")" "$GUID" "A subscription ID is a GUID."
+  fi
   id_var="sub_$role"
   az account show --subscription "${!id_var}" --only-show-errors >/dev/null 2>&1 ||
     die "You can't see subscription ${!id_var} ($role): you need Owner on it."
 done
-[[ $sub_management != "$sub_connectivity" && $sub_management != "$sub_identity" && $sub_connectivity != "$sub_identity" ]] ||
-  die "Management, connectivity and identity must be three different subscriptions."
+[[ $(lower "$sub_management") != $(lower "$sub_connectivity") ]] &&
+  [[ -z $sub_identity || ($(lower "$sub_identity") != $(lower "$sub_management") && $(lower "$sub_identity") != $(lower "$sub_connectivity")) ]] ||
+  die "Management, connectivity and identity must be different subscriptions."
 
 step "GitHub"
 ask gh_org "Organization" "$default_org" '^[A-Za-z0-9-]+$'
@@ -256,7 +266,7 @@ identities="launchpad-plan launchpad-apply vending-plan vending-apply"
 step "Ready"
 cat <<EOF
    Customer          $name ($prefix), tenant $tenant_id, $region
-   Management group  $top, under ${parent:-the tenant root}, holding the three platform subscriptions
+   Management group  $top, under ${parent:-the tenant root}, holding the platform subscriptions ($platform_roles)
    Launchpad         $rg and $st in management ($sub_management)
    Identities        id-$prefix-launchpad-plan, -launchpad-apply, -vending-plan, -vending-apply
    GitHub            $repo: environments launchpad-plan and launchpad-apply, the Apps' variables and secrets
@@ -281,7 +291,7 @@ az rest --method get --only-show-errors \
   --url "https://management.azure.com$mg_id/descendants?api-version=2023-04-01" \
   --query "value[?type=='Microsoft.Management/managementGroups/subscriptions'].name" -o tsv 2>/dev/null |
   tr '[:upper:]' '[:lower:]' >"$tmp/below" || true
-for role in management connectivity identity; do
+for role in $platform_roles; do
   id_var="sub_$role"
   sub=$(lower "${!id_var}")
   if grep -qx "$sub" "$tmp/below"; then
@@ -539,7 +549,7 @@ top_management_group: $top         # made by launchpad/prepare.sh
 subscriptions:
   management: $(lower "$sub_management")
   connectivity: $(lower "$sub_connectivity")
-  identity: $(lower "$sub_identity")
+  identity: $(if [[ -n $sub_identity ]]; then lower "$sub_identity"; else printf '%s' '00000000-0000-0000-0000-000000000000   # none yet: identity is not deployed'; fi)
 
 github:
   organization: $gh_org

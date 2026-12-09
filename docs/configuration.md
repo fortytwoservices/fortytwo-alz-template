@@ -14,7 +14,7 @@ Read by launchpad, platform and vending. A key added in a later release must be 
 | `tenant_id` | yes | The Entra tenant |
 | `primary_region` | yes | Where launchpad's and the platform's shared resources go |
 | `top_management_group` | yes | The group made by hand (setup, step 3). Everything is built below it |
-| `subscriptions` | yes | `management`, `connectivity` and `identity`: subscription IDs |
+| `subscriptions` | yes | `management` and `connectivity`: subscription IDs. `identity` is optional while identity isn't deployed: leave it out, or give a placeholder (`00000000-0000-0000-0000-…`) |
 | `github.organization`, `github.repository` | yes | This repo |
 | `github.plan` | no | `enterprise` (default) or `team`. Team allows no reviewers on environments in private repos |
 | `github.reviewers` | on Enterprise | `teams` (slugs) and `users` (logins) who approve each apply. They need access to the repo |
