@@ -1,0 +1,78 @@
+# Release: Fortytwo's source repo only. It is not part of the release archive, so customers never get it.
+#
+# release-please keeps a release pull request open from conventional commits. Merging it tags vX.Y.Z and creates
+# the GitHub release. Then this workflow packs what a release replaces in a customer repo: the workflows in this
+# folder (except this one), .github/config/ (except release-please's) and launchpad/, together with
+# .fortytwo/release.json (version and SHA-256 of each file).
+# It attests the archive, so a customer's sync can verify it was built here, and attaches it to the release.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  release-please:
+    name: Release pull request
+    if: github.repository == 'fortytwoservices/fortytwo-alz-template'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@21a2b05a5faf3c5fea4996318c611f7d506ce848 # v5.0.1
+        with:
+          config-file: .github/config/release-please.json
+          manifest-file: .github/config/release-please-manifest.json
+
+  archive:
+    name: Release archive
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write      # uploads the archive to the release
+      id-token: write      # signs the attestation
+      attestations: write
+    env:
+      TAG: ${{ needs.release-please.outputs.tag }}
+    steps:
+      - name: Git - Checkout the release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.tag }}
+          persist-credentials: false
+
+      - name: Pack
+        run: |
+          # What a release replaces in a customer repo. What only Fortytwo's repo uses stays out.
+          internal='^\.github/(workflows/release\.yml|config/release-please[^/]*)$'
+          git ls-files -- .github/workflows .github/config launchpad | grep -vE "$internal" | LC_ALL=C sort > "$RUNNER_TEMP/files.txt"
+          mkdir -p .fortytwo
+          jq -n --arg version "$TAG" '{version: $version, files: {}}' > .fortytwo/release.json
+          while IFS= read -r file; do
+            sum=$(sha256sum "$file" | cut -d' ' -f1)
+            jq --arg f "$file" --arg s "$sum" '.files[$f] = $s' .fortytwo/release.json > "$RUNNER_TEMP/r.json"
+            mv "$RUNNER_TEMP/r.json" .fortytwo/release.json
+          done < "$RUNNER_TEMP/files.txt"
+          echo .fortytwo/release.json >> "$RUNNER_TEMP/files.txt"
+          tar -czf "fortytwo-alz-${TAG}.tar.gz" -T "$RUNNER_TEMP/files.txt"
+          cp .fortytwo/release.json "release-${TAG}.json"
+          tar -tzf "fortytwo-alz-${TAG}.tar.gz"
+
+      - name: Attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: fortytwo-alz-${{ needs.release-please.outputs.tag }}.tar.gz
+
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "fortytwo-alz-${TAG}.tar.gz" "release-${TAG}.json" --clobber

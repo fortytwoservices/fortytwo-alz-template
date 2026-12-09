@@ -1,0 +1,171 @@
+# Fortytwo sync: offers this repo the newest Fortytwo release, as a pull request. Synced from Fortytwo: do not
+# edit in a customer repo.
+#
+# The customer's repo pulls from Fortytwo's public repo. Fortytwo never has access to the customer's repo.
+# What a release replaces is listed in .fortytwo/release.json: the workflows in this folder, .github/config/ and
+# launchpad/.
+# Nothing else is touched. A file Fortytwo removed in the release is removed here too.
+#
+# Steps: find the newest release older than FORTYTWO_SYNC_DELAY_DAYS, verify its archive was built by Fortytwo's
+# release workflow (artifact attestation), replace the files the current release listed with the new ones, and
+# open (or update) one pull request on the branch fortytwo/sync. The pull request's own runs plan what it changes.
+#
+# Needs the customer's own sync App (GITHUB_TOKEN may not change workflow files, and pull requests it opens start
+# no runs):
+#   variable FORTYTWO_SYNC_APP_CLIENT_ID, secret FORTYTWO_SYNC_APP_PRIVATE_KEY;
+#   App permissions: Contents, Pull requests and Workflows (write), on this repo only.
+# Optional variables: FORTYTWO_SOURCE_REPOSITORY (default fortytwoservices/fortytwo-alz-template),
+#   FORTYTWO_SYNC_DELAY_DAYS (default 0).
+name: Fortytwo sync
+
+on:
+  schedule:
+    - cron: "17 5 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "A release to move to, for example v1.4.0. Empty: the newest allowed by the delay."
+        required: false
+        type: string
+        default: ""
+
+concurrency:
+  group: fortytwo-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    name: Sync
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SOURCE: ${{ vars.FORTYTWO_SOURCE_REPOSITORY || 'fortytwoservices/fortytwo-alz-template' }}
+      DELAY_DAYS: ${{ vars.FORTYTWO_SYNC_DELAY_DAYS || '0' }}
+      WANTED: ${{ inputs.version }}
+      BRANCH: fortytwo/sync
+    steps:
+      - name: Skip in Fortytwo's own repo
+        id: here
+        run: |
+          if [[ $GITHUB_REPOSITORY == "$SOURCE" ]]; then
+            echo "This is Fortytwo's source repo: nothing to sync."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: GitHub - App token
+        id: app
+        if: steps.here.outputs.skip != 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.FORTYTWO_SYNC_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FORTYTWO_SYNC_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
+
+      - name: Git - Checkout
+        if: steps.here.outputs.skip != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ steps.app.outputs.token }}
+          fetch-depth: 0
+
+      - name: Find the release
+        id: release
+        if: steps.here.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          current=$(jq -r '.version // empty' .fortytwo/release.json 2>/dev/null || true)
+          if [[ -z $current ]]; then
+            echo "::error::.fortytwo/release.json has no version: this repo was not set up from a Fortytwo release (docs/launchpad-setup.md)."
+            exit 1
+          fi
+          if [[ -n $WANTED ]]; then
+            target=$WANTED
+          else
+            cutoff=$(date -u -d "-${DELAY_DAYS} days" +%Y-%m-%dT%H:%M:%SZ)
+            target=$(gh api "repos/$SOURCE/releases?per_page=50" \
+              --jq "[.[] | select(.draft == false and .prerelease == false and .published_at <= \"$cutoff\")][0].tag_name // empty")
+          fi
+          echo "Current: $current. Newest allowed (delay ${DELAY_DAYS} days): ${target:-none}."
+          if [[ -z $target || $target == "$current" ]]; then
+            echo "Up to date."
+            exit 0
+          fi
+          # Only forward.
+          if [[ $(printf '%s\n%s\n' "${current#v}" "${target#v}" | sort -V | tail -1) != "${target#v}" ]]; then
+            echo "::warning::$target is older than $current: nothing to do."
+            exit 0
+          fi
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+          echo "target=$target" >> "$GITHUB_OUTPUT"
+
+      - name: Download and verify the release
+        if: steps.release.outputs.target != ''
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          TARGET: ${{ steps.release.outputs.target }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/release"
+          archive="fortytwo-alz-${TARGET}.tar.gz"
+          gh release download "$TARGET" --repo "$SOURCE" --pattern "$archive" --dir "$RUNNER_TEMP/release"
+          # Built by Fortytwo's release workflow from Fortytwo's repo, not changed since.
+          gh attestation verify "$RUNNER_TEMP/release/$archive" --repo "$SOURCE" \
+            --signer-workflow "$SOURCE/.github/workflows/release.yml"
+          # The archive holds only what a release may replace.
+          bad=$(tar -tzf "$RUNNER_TEMP/release/$archive" | grep -vE '^(\./)?(\.fortytwo/release\.json|\.github/workflows/[^/]+\.ya?ml|\.github/config/.*|launchpad/.*|\.fortytwo/?|\.github/?|\.github/workflows/?)$' || true)
+          bad+=$(tar -tzf "$RUNNER_TEMP/release/$archive" | grep -E '(^/|(^|/)\.\.(/|$))' || true)
+          if [[ -n $bad ]]; then
+            echo "::error::The archive holds files a release may not replace: $bad"
+            exit 1
+          fi
+          echo "ARCHIVE=$RUNNER_TEMP/release/$archive" >> "$GITHUB_ENV"
+
+      - name: Replace the Fortytwo files
+        id: replace
+        if: steps.release.outputs.target != ''
+        run: |
+          git checkout -B "$BRANCH" HEAD   # the default branch, which this run checked out
+          # Remove what the current release put here, then unpack the new release.
+          jq -r '.files | keys[]' .fortytwo/release.json | while IFS= read -r file; do
+            git rm -q --ignore-unmatch -- "$file"
+          done
+          tar -xzf "$ARCHIVE"
+          git add -A -- .github/workflows .github/config launchpad .fortytwo
+          if git diff --cached --quiet; then
+            echo "Nothing changes."
+            exit 0
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Open the pull request
+        if: steps.replace.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          CURRENT: ${{ steps.release.outputs.current }}
+          TARGET: ${{ steps.release.outputs.target }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+        run: |
+          title="chore: Fortytwo ALZ $TARGET"
+          git -c user.name="${APP_SLUG}[bot]" -c user.email="${APP_SLUG}[bot]@users.noreply.github.com" \
+            commit -q -m "$title" -m "From $CURRENT to $TARGET, from $SOURCE."
+          git push -q --force origin "$BRANCH"
+          {
+            echo "Moves this repo from Fortytwo ALZ **$CURRENT** to **$TARGET**: \`.github/workflows/\`, \`.github/config/\` and \`launchpad/\`."
+            echo
+            echo "Merging changes nothing in Azure by itself: the plans on this pull request show what the release changes, and each apply waits for its reviewers."
+            echo
+            echo "## Release notes"
+            gh api "repos/$SOURCE/releases?per_page=50" \
+              --jq ".[] | select(.draft == false) | \"### \(.tag_name)\n\n\(.body // \"\")\n\"" \
+              | awk -v cur="$CURRENT" -v tgt="$TARGET" '$0 == "### " tgt {p = 1} $0 == "### " cur {exit} p'
+          } > "$RUNNER_TEMP/body.md"
+          if gh pr view "$BRANCH" --json state --jq .state 2>/dev/null | grep -q OPEN; then
+            gh pr edit "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          fi

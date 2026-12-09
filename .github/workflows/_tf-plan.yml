@@ -1,0 +1,267 @@
+# Reusable: terraform plan for one root and one environment. Synced from Fortytwo: do not edit in a customer repo.
+#
+# Runs in the GitHub environment "<environment>-plan" and reads its variables, so the caller passes only names
+# and paths. That environment's AZURE_CLIENT_ID is the plan identity (Reader), whose federated credential trusts
+# only that environment.
+#
+# Environment variables: AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID, AZURE_CLIENT_ID, TFSTATE_RESOURCE_GROUP,
+#   TFSTATE_STORAGE_ACCOUNT, TFSTATE_CONTAINER, TFSTATE_KEY, and optionally TFSTATE_SUBSCRIPTION_ID (defaults to
+#   AZURE_SUBSCRIPTION_ID). In a landing zone repo also LANDINGZONE, the landing zone's facts as JSON, which
+#   reach Terraform as var.landingzone.
+# Environment secret: TFPLAN_PASSPHRASE, which encrypts the plan handed to the apply.
+# Roots that manage GitHub (launchpad, vending): the deploy App, as the repository variable GH_APP_CLIENT_ID and the
+#   repository secret GH_APP_PRIVATE_KEY (the caller passes secrets: inherit).
+#
+# The plan file is handed to _tf-apply.yml as an encrypted artifact, so the apply makes exactly the changes
+# reviewed here. A newer state makes it stale, and terraform then refuses it.
+name: _tf-plan
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: "Prefix of the GitHub environments: launchpad, platform, vending, or <workload>-<env>. The job runs in <environment>-plan."
+        required: true
+        type: string
+      working_directory:
+        description: "The Terraform root, relative to the repo: launchpad, platform, vending, or terraform"
+        required: true
+        type: string
+      tfvars_directory:
+        description: "A folder, relative to working_directory, whose *.tfvars and *.tfvars.json files are all loaded, in name order. Empty: none."
+        required: false
+        type: string
+        default: ""
+      tf_action:
+        description: "plan, or apply: on main, apply keeps the plan for _tf-apply.yml"
+        required: false
+        type: string
+        default: plan
+      tf_log_level:
+        required: false
+        type: string
+        default: "OFF"
+      tf_version:
+        description: "Terraform version. Empty: .terraform-version in working_directory, else in the repo's top folder."
+        required: false
+        type: string
+        default: ""
+      runs_on:
+        required: false
+        type: string
+        default: '["ubuntu-latest"]'
+      github_app:
+        description: "The root manages GitHub (launchpad, vending): sign in as the deploy App. Needs secrets: inherit."
+        required: false
+        type: boolean
+        default: false
+    outputs:
+      exitcode:
+        description: "terraform plan -detailed-exitcode: 0 no changes, 2 changes (1 fails the job)"
+        value: ${{ jobs.plan.outputs.exitcode }}
+      artifact:
+        description: "The encrypted plan's artifact name, when one was kept for an apply"
+        value: ${{ jobs.plan.outputs.artifact }}
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write
+
+jobs:
+  plan:
+    name: Plan (${{ inputs.environment }})
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    environment: ${{ inputs.environment }}-plan
+    permissions:
+      contents: read
+      id-token: write       # signs in to Azure as the plan identity
+      pull-requests: write  # puts the plan on the pull request
+    outputs:
+      exitcode: ${{ steps.plan.outputs.exitcode }}
+      artifact: ${{ steps.upload.outcome == 'success' && format('tfplan-{0}', inputs.environment) || '' }}
+    env:
+      TF_LOG: ${{ inputs.tf_log_level }}
+      TF_IN_AUTOMATION: "true"
+      ARM_USE_OIDC: "true"
+      ARM_USE_AZUREAD: "true"
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      # A landing zone environment's facts, as vending sets them (JSON), for var.landingzone. Other roots don't declare
+      # it, and Terraform ignores a TF_VAR_ for a variable that isn't declared.
+      TF_VAR_landingzone: ${{ vars.LANDINGZONE }}
+    defaults:
+      run:
+        working-directory: ${{ inputs.working_directory }}
+    steps:
+      - name: Git - Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Terraform - Version
+        id: version
+        env:
+          WANTED: ${{ inputs.tf_version }}
+        run: |
+          version="$WANTED"
+          [[ -z $version && -f .terraform-version ]] && version=$(<.terraform-version)
+          [[ -z $version && -f "$GITHUB_WORKSPACE/.terraform-version" ]] && version=$(<"$GITHUB_WORKSPACE/.terraform-version")
+          echo "version=${version:-latest}" >> "$GITHUB_OUTPUT"
+
+      - name: Terraform - Install
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ steps.version.outputs.version }}
+          terraform_wrapper: false
+
+      # Roots that manage GitHub (launchpad, vending): a read-only token from the customer's deploy App.
+      - name: GitHub - App token (read only)
+        id: app
+        if: inputs.github_app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.GH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          permission-administration: read
+          permission-contents: read
+          permission-environments: read
+          permission-members: read
+          permission-metadata: read
+          permission-secrets: read
+          permission-variables: read
+
+      - name: Terraform - Format
+        run: terraform fmt -check -recursive
+
+      - name: Terraform - Init
+        env:
+          TFSTATE_SUBSCRIPTION_ID: ${{ vars.TFSTATE_SUBSCRIPTION_ID || vars.AZURE_SUBSCRIPTION_ID }}
+          TFSTATE_RESOURCE_GROUP: ${{ vars.TFSTATE_RESOURCE_GROUP }}
+          TFSTATE_STORAGE_ACCOUNT: ${{ vars.TFSTATE_STORAGE_ACCOUNT }}
+          TFSTATE_CONTAINER: ${{ vars.TFSTATE_CONTAINER || 'tfstate' }}
+          TFSTATE_KEY: ${{ vars.TFSTATE_KEY }}
+        run: |
+          terraform init -input=false \
+            -backend-config="subscription_id=$TFSTATE_SUBSCRIPTION_ID" \
+            -backend-config="resource_group_name=$TFSTATE_RESOURCE_GROUP" \
+            -backend-config="storage_account_name=$TFSTATE_STORAGE_ACCOUNT" \
+            -backend-config="container_name=$TFSTATE_CONTAINER" \
+            -backend-config="key=$TFSTATE_KEY" \
+            -backend-config="use_azuread_auth=true" \
+            -backend-config="use_oidc=true"
+
+      - name: Terraform - Validate
+        run: terraform validate -no-color
+
+      # -lock=false: the plan identity only reads the state. -detailed-exitcode: 0 no changes, 1 failed, 2 changes.
+      - name: Terraform - Plan
+        id: plan
+        env:
+          TFVARS_DIRECTORY: ${{ inputs.tfvars_directory }}
+          ROOT: ${{ inputs.working_directory }}
+          GITHUB_TOKEN: ${{ steps.app.outputs.token }}
+          GITHUB_OWNER: ${{ github.repository_owner }}
+        run: |
+          args=()
+          if [[ -n $TFVARS_DIRECTORY ]]; then
+            if [[ ! -d $TFVARS_DIRECTORY ]]; then
+              echo "::error::No folder $TFVARS_DIRECTORY in $ROOT: each environment needs its tfvars folder."
+              exit 1
+            fi
+            while IFS= read -r file; do
+              args+=("-var-file=$file")
+            done < <(find "$TFVARS_DIRECTORY" -maxdepth 1 -type f \( -name '*.tfvars' -o -name '*.tfvars.json' \) | LC_ALL=C sort)
+            printf 'Variable files: %s\n' "${args[*]:-none}"
+          fi
+          set +e
+          terraform plan -input=false -lock=false -no-color -detailed-exitcode "${args[@]}" -out=tfplan
+          code=$?
+          set -e
+          echo "exitcode=$code" >> "$GITHUB_OUTPUT"
+          if [[ $code -eq 1 ]]; then exit 1; fi
+          terraform show -no-color tfplan > "$RUNNER_TEMP/plan.txt"
+
+      - name: Plan - Summary
+        env:
+          EXITCODE: ${{ steps.plan.outputs.exitcode }}
+          ENVIRONMENT: ${{ inputs.environment }}
+        run: |
+          {
+            echo "### Terraform plan: $ENVIRONMENT"
+            if [[ $EXITCODE == 0 ]]; then echo "No changes."; else echo "Changes: see the plan below."; fi
+            echo '```'
+            head -c 900000 "$RUNNER_TEMP/plan.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Kept for the apply only on main, with changes, when an apply is wanted (a push, or a manual apply).
+      - name: Plan - Encrypt
+        id: encrypt
+        if: >-
+          steps.plan.outputs.exitcode == '2' && github.ref == 'refs/heads/main'
+          && (github.event_name == 'push' || inputs.tf_action == 'apply')
+        env:
+          TFPLAN_PASSPHRASE: ${{ secrets.TFPLAN_PASSPHRASE }}
+          ENVIRONMENT: ${{ inputs.environment }}
+        run: |
+          if [[ -z $TFPLAN_PASSPHRASE ]]; then
+            echo "::error::The environment $ENVIRONMENT-plan has no secret TFPLAN_PASSPHRASE."
+            exit 1
+          fi
+          gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase-fd 0 --output tfplan.gpg tfplan <<< "$TFPLAN_PASSPHRASE"
+
+      - name: Plan - Upload
+        id: upload
+        if: steps.encrypt.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tfplan-${{ inputs.environment }}
+          path: ${{ inputs.working_directory }}/tfplan.gpg
+          retention-days: 1
+          if-no-files-found: error
+
+      # One comment per environment on the pull request, updated on each push.
+      - name: Pull request - Comment
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          EXITCODE: ${{ steps.plan.outputs.exitcode }}
+          PLAN_FILE: ${{ runner.temp }}/plan.txt
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = `<!-- tf-plan:${process.env.ENVIRONMENT} -->`;
+            let plan = fs.readFileSync(process.env.PLAN_FILE, 'utf8');
+            const limit = 60000;
+            if (plan.length > limit) plan = plan.slice(0, limit) + '\n\n... cut: the full plan is on the run page.';
+            const status = process.env.EXITCODE === '0' ? 'no changes' : 'changes';
+            const body = `${marker}
+            #### Terraform plan: \`${process.env.ENVIRONMENT}\` (${status})
+
+            <details><summary>Show plan</summary>
+
+            \`\`\`terraform
+            ${plan}
+            \`\`\`
+
+            </details>
+
+            *@${context.actor}, \`${context.eventName}\`, [run](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId})*`;
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+            const previous = comments.find(c => c.body && c.body.startsWith(marker));
+            if (previous) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: previous.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
+
+      # Call home (docs/design.md, "Call home"): deferred. The status report to Fortytwo goes here, as the last step.
+      - name: Report status (not enabled yet)
+        if: false
+        run: echo "Call home is not built yet."

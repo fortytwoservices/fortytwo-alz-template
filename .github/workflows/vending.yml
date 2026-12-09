@@ -1,0 +1,76 @@
+# Vending: plans and applies the vending/ root. Synced from Fortytwo: do not edit in a customer repo.
+# Everything that belongs to a landing zone, for each file in landingzones/<workload>/.
+# Pull requests plan in the GitHub environment vending-plan. A push to main plans, then applies in vending-apply once
+# its reviewers approve. A manual run plans, or plans and applies.
+name: Vending
+run-name: "Vending - terraform ${{ inputs.tf_action || (github.event_name == 'push' && 'apply' || 'plan') }} - by @${{ github.actor }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      tf_action:
+        description: "Terraform action"
+        required: true
+        type: choice
+        options: [plan, apply]
+        default: plan
+      tf_log_level:
+        description: "Terraform log level"
+        required: true
+        type: choice
+        options: ["OFF", TRACE, DEBUG, INFO, WARN, ERROR]
+        default: "OFF"
+  pull_request:
+    branches: [main]
+    paths:
+      - 'vending/**'
+      - 'config/**'
+      - 'landingzones/**'
+      - 'templates/landingzone/**'
+      - '.terraform-version'
+  push:
+    branches: [main]
+    paths:
+      - 'vending/**'
+      - 'config/**'
+      - 'landingzones/**'
+      - 'templates/landingzone/**'
+      - '.terraform-version'
+
+# A pull request's newer push cancels its older plan; runs on main queue.
+concurrency:
+  group: vending-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write
+
+jobs:
+  plan:
+    name: Plan
+    # Waits for launchpad, which makes this root's environments, identities and state, then sets LAUNCHPAD_READY.
+    if: vars.LAUNCHPAD_READY == 'true'
+    uses: ./.github/workflows/_tf-plan.yml
+    with:
+      environment: vending
+      working_directory: vending
+      github_app: true
+      tf_action: ${{ inputs.tf_action || 'plan' }}
+      tf_log_level: ${{ inputs.tf_log_level || 'OFF' }}
+    secrets: inherit # the deploy App's key (GH_APP_PRIVATE_KEY), a repository secret
+
+  apply:
+    name: Apply
+    needs: plan
+    if: >-
+      github.ref == 'refs/heads/main' && needs.plan.outputs.exitcode == '2'
+      && (github.event_name == 'push' || inputs.tf_action == 'apply')
+    uses: ./.github/workflows/_tf-apply.yml
+    with:
+      environment: vending
+      working_directory: vending
+      github_app: true
+      tf_log_level: ${{ inputs.tf_log_level || 'OFF' }}
+    secrets: inherit
