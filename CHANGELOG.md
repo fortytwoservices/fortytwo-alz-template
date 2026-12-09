@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.1.0...v0.2.0) (2026-12-09)
+
+
+### Features
+
+* **sync:** read Fortytwo's private repo with Fortytwo's read App ([d33fd86](https://github.com/fortytwoservices/fortytwo-alz-template/commit/d33fd86af7f498b55f44b25c2032efafe4006247))
+* **sync:** read Fortytwo's private repo with Fortytwo's read App ([6aeb3b9](https://github.com/fortytwoservices/fortytwo-alz-template/commit/6aeb3b9b926c8136ac5a60c25290a4b97dcf9694))
+
 ## 0.1.0 (2026-12-09)
 
 
