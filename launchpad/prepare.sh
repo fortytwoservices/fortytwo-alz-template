@@ -93,6 +93,7 @@ ask() {
     else
       read -r -p "   $question: " answer
     fi
+    [[ $answer == - ]] && answer=""   # "-": none, or clear the default
     if [[ $answer =~ $pattern ]]; then
       printf -v "$var" '%s' "$answer"
       return
@@ -167,27 +168,45 @@ default_repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null
 default_org=$(yaml_value github.organization); default_org=${default_org:-${default_repo%%/*}}
 default_name=$(yaml_value github.repository); default_name=${default_name:-${default_repo#*/}}
 
-ask name "Customer name (the top management group's display name)" "$(yaml_value name)" '.+'
+ask name "Customer name" "$(yaml_value name)" '^[^"]+$' "A name, without double quotes."
 ask prefix "Prefix: 2 to 8 lower-case letters and digits, in every name" "$(yaml_value prefix)" \
-  '^[a-z][a-z0-9]{1,7}$' "2 to 8 lower-case letters and digits, starting with a letter."
+  '^[a-z0-9]{2,8}$' "2 to 8 lower-case letters and digits."
 ask tenant_id "Tenant ID" "$(yaml_value tenant_id)" "$GUID" "A tenant ID is a GUID."
 [[ $(lower "$tenant_id") == $(lower "$signed_in_tenant") ]] ||
   die "Signed in to tenant $signed_in_tenant, not $tenant_id: run az login --tenant $tenant_id."
 default_region=$(yaml_value primary_region)
 ask region "Primary region" "${default_region:-norwayeast}" '^[a-z0-9]+$'
 [[ -n $(az account list-locations --query "[?name=='$region'].name" -o tsv) ]] || die "$region is not an Azure region."
+# The top group's display name; its ID is the same, with hyphens for spaces.
 default_top=$(yaml_value top_management_group)
-ask top "Top management group ID" "${default_top:-$prefix}" '^[A-Za-z0-9._()-]{1,90}$'
+while true; do
+  ask top_name "Top management group: display name (its ID is the same, with - for spaces)" "${default_top:-$name}" \
+    '^[^"]+$' "A name, without double quotes."
+  top=${top_name// /-}
+  [[ $top =~ ^[A-Za-z0-9._()-]{1,90}$ && $top != *. ]] && break
+  echo "   Its ID would be $top: an ID may hold only letters, digits and - _ . ( ), at most 90, not ending in a period."
+  default_top=""
+done
 ask parent "Its parent: an existing management group ID, or Enter for the tenant root" "" '^[A-Za-z0-9._()-]{0,90}$'
 
+# identity is optional: - (or Enter, with no default) while identity isn't deployed.
+platform_roles="management connectivity"
 for role in management connectivity identity; do
-  ask "sub_$role" "Subscription ID: $role" "$(yaml_value "subscriptions.$role")" "$GUID" "A subscription ID is a GUID."
+  if [[ $role == identity ]]; then
+    ask sub_identity "Subscription ID: identity, or - while identity isn't deployed" "$(yaml_value subscriptions.identity)" \
+      "^\$|$GUID" "A subscription ID is a GUID, or - for none."
+    [[ -n $sub_identity ]] || continue
+    platform_roles+=" identity"
+  else
+    ask "sub_$role" "Subscription ID: $role" "$(yaml_value "subscriptions.$role")" "$GUID" "A subscription ID is a GUID."
+  fi
   id_var="sub_$role"
   az account show --subscription "${!id_var}" --only-show-errors >/dev/null 2>&1 ||
     die "You can't see subscription ${!id_var} ($role): you need Owner on it."
 done
-[[ $sub_management != "$sub_connectivity" && $sub_management != "$sub_identity" && $sub_connectivity != "$sub_identity" ]] ||
-  die "Management, connectivity and identity must be three different subscriptions."
+[[ $(lower "$sub_management") != $(lower "$sub_connectivity") ]] &&
+  [[ -z $sub_identity || ($(lower "$sub_identity") != $(lower "$sub_management") && $(lower "$sub_identity") != $(lower "$sub_connectivity")) ]] ||
+  die "Management, connectivity and identity must be different subscriptions."
 
 step "GitHub"
 ask gh_org "Organization" "$default_org" '^[A-Za-z0-9-]+$'
@@ -199,12 +218,17 @@ ask gh_plan "GitHub plan: enterprise or team" "${default_plan:-enterprise}" '^(e
 reviewer_teams=""
 reviewer_users=""
 if [[ $gh_plan == enterprise ]]; then
-  echo "   Who approves each apply: teams (slugs) and users (logins), comma-separated. At least one."
+  echo "   Who approves each apply: teams (slugs) and users (logins), comma-separated, - for none. At least one."
   default_users=$(yaml_value github.reviewers.users | tr -d '[] ')
   ask reviewer_teams "Reviewer teams" "$(yaml_value github.reviewers.teams | tr -d '[] ')" '^[A-Za-z0-9_,.-]*$'
   ask reviewer_users "Reviewer users" "${default_users:-$gh_user}" '^[A-Za-z0-9_,-]*$'
   [[ -n $reviewer_teams || -n $reviewer_users ]] || die "On GitHub Enterprise every apply needs a reviewer."
 fi
+default_approvals=$(yaml_value github.required_approvals)
+ask required_approvals "Approvals a pull request to main needs, from someone other than its author" \
+  "${default_approvals:-1}" '^[0-9]+$'
+default_bypass=$(yaml_value github.admins_bypass)
+ask admins_bypass "May repository admins merge without them? true or false" "${default_bypass:-false}" '^(true|false)$'
 
 echo "   The GitHub Apps (docs/launchpad-setup.md, step 2). Enter skips a key that is set already."
 ask deploy_app_id "Deploy App: client ID" "$(gh variable get GH_APP_CLIENT_ID -R "$repo" 2>/dev/null || true)" '^Iv[0-9A-Za-z.]+$' \
@@ -232,7 +256,7 @@ rg=rg-$prefix-launchpad
 step "Launchpad's state account"
 while true; do
   default_st=$(yaml_value launchpad.storage_account)
-  ask st "State account name: 3 to 24 lower-case letters and digits" "${default_st:-st${prefix}launchpad}" '^[a-z0-9]{3,24}$'
+  ask st "State account name: 3 to 24 lower-case letters and digits" "${default_st:-st${prefix}launchpadprod}" '^[a-z0-9]{3,24}$'
   if az storage account show -n "$st" -g "$rg" --subscription "$sub_management" --only-show-errors >/dev/null 2>&1; then
     ok "$st exists in $rg"
     break
@@ -250,7 +274,7 @@ identities="launchpad-plan launchpad-apply vending-plan vending-apply"
 step "Ready"
 cat <<EOF
    Customer          $name ($prefix), tenant $tenant_id, $region
-   Management group  $top, under ${parent:-the tenant root}, holding the three platform subscriptions
+   Management group  $top_name ($top), under ${parent:-the tenant root}, holding the platform subscriptions ($platform_roles)
    Launchpad         $rg and $st in management ($sub_management)
    Identities        id-$prefix-launchpad-plan, -launchpad-apply, -vending-plan, -vending-apply
    GitHub            $repo: environments launchpad-plan and launchpad-apply, the Apps' variables and secrets
@@ -261,10 +285,14 @@ $DRY_RUN || confirm "Go ahead?" || die "Nothing was changed."
 
 step "1. The top management group"
 
-if az account management-group show --name "$top" --only-show-errors >/dev/null 2>&1; then
+current_display=$(az account management-group show --name "$top" --query displayName -o tsv --only-show-errors 2>/dev/null || true)
+if [[ $current_display == "$top_name" ]]; then
   ok "$top exists"
+elif [[ -n $current_display ]]; then
+  change "display name of $top: $current_display -> $top_name" \
+    az account management-group update --name "$top" --display-name "$top_name" --only-show-errors
 else
-  args=(--name "$top" --display-name "$name")
+  args=(--name "$top" --display-name "$top_name")
   [[ -n $parent ]] && args+=(--parent "$parent")
   change "management group $top" az account management-group create "${args[@]}" --only-show-errors ||
     die "Could not create $top. Creating a management group may need rights at the tenant root: as a Global Administrator, turn on access management for Azure resources (Entra ID, Properties), sign in again, and run this again."
@@ -275,7 +303,7 @@ az rest --method get --only-show-errors \
   --url "https://management.azure.com$mg_id/descendants?api-version=2023-04-01" \
   --query "value[?type=='Microsoft.Management/managementGroups/subscriptions'].name" -o tsv 2>/dev/null |
   tr '[:upper:]' '[:lower:]' >"$tmp/below" || true
-for role in management connectivity identity; do
+for role in $platform_roles; do
   id_var="sub_$role"
   sub=$(lower "${!id_var}")
   if grep -qx "$sub" "$tmp/below"; then
@@ -513,9 +541,9 @@ if [[ $gh_plan == enterprise ]]; then
 "
 fi
 launchpad_yaml=""
-if [[ $st != "st${prefix}launchpad" ]]; then
+if [[ $st != "st${prefix}launchpadprod" ]]; then
   launchpad_yaml="
-# What launchpad/prepare.sh made, where its name differs from rg-<prefix>-launchpad and st<prefix>launchpad.
+# What launchpad/prepare.sh made, where its name differs from rg-<prefix>-launchpad and st<prefix>launchpadprod.
 launchpad:
   storage_account: $st"
 fi
@@ -524,23 +552,23 @@ cat >"$tmp/customer.yaml" <<EOF
 # The customer: read by launchpad, platform and vending (docs/configuration.md). Written by launchpad/prepare.sh;
 # yours to change from here on.
 
-name: $name
-prefix: $prefix                       # the customer's code in every name
+name: "$name"
+prefix: $(printf '%-26s' "\"$prefix\"")# the customer's code in every name (quoted: 42 is a number to YAML)
 tenant_id: $tenant_id
 primary_region: $region
-top_management_group: $top         # made by launchpad/prepare.sh
+top_management_group: "$top_name"   # display name, made by launchpad/prepare.sh; its ID: the same, - for spaces
 
 subscriptions:
   management: $(lower "$sub_management")
   connectivity: $(lower "$sub_connectivity")
-  identity: $(lower "$sub_identity")
+  identity: $(if [[ -n $sub_identity ]]; then lower "$sub_identity"; else printf '%s' '00000000-0000-0000-0000-000000000000   # none yet: identity is not deployed'; fi)
 
 github:
   organization: $gh_org
   repository: $gh_repo
   plan: $gh_plan                # enterprise, or team (no reviewers on environments in private repos)
-${reviewers_yaml}  required_approvals: 1           # approvals a pull request to main needs
-  admins_bypass: false            # repository admins may merge without them${launchpad_yaml}
+${reviewers_yaml}  required_approvals: $(printf '%-12s' "$required_approvals")# approvals a pull request to main needs
+  admins_bypass: $(printf '%-17s' "$admins_bypass")# repository admins may merge without them${launchpad_yaml}
 EOF
 
 if $DRY_RUN; then

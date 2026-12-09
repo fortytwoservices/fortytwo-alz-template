@@ -9,18 +9,18 @@ Read by launchpad, platform and vending. A key added in a later release must be 
 
 | Key | Required | Meaning |
 |---|---|---|
-| `name` | yes | The customer's name |
-| `prefix` | yes | 2 to 8 lower-case letters and digits: the customer's code in every name |
+| `name` | yes | The customer's name. Also the top management group's, unless `top_management_group` gives another |
+| `prefix` | yes | 2 to 8 lower-case letters and digits: the customer's code in every name. Quote it if it is all digits (`"42"`), or YAML reads a number |
 | `tenant_id` | yes | The Entra tenant |
 | `primary_region` | yes | Where launchpad's and the platform's shared resources go |
-| `top_management_group` | yes | The group made by hand (setup, step 3). Everything is built below it |
-| `subscriptions` | yes | `management`, `connectivity` and `identity`: subscription IDs |
+| `top_management_group` | no | The top management group's display name. Default: `name`. Its ID is the same, with hyphens for spaces (`Fortytwo test` → `Fortytwo-test`). `prepare.sh` makes it and writes it here, so a later change of `name` doesn't move it. Everything is built below it |
+| `subscriptions` | yes | `management` and `connectivity`: subscription IDs. `identity` is optional while identity isn't deployed: leave it out, or give a placeholder (`00000000-0000-0000-0000-…`) |
 | `github.organization`, `github.repository` | yes | This repo |
 | `github.plan` | no | `enterprise` (default) or `team`. Team allows no reviewers on environments in private repos |
 | `github.reviewers` | on Enterprise | `teams` (slugs) and `users` (logins) who approve each apply. They need access to the repo |
 | `github.required_approvals` | no | Approvals a pull request to `main` needs. Default 1 |
 | `github.admins_bypass` | no | Repository admins may merge without those approvals. Default false |
-| `launchpad` | no | `resource_group`, `storage_account` and `location` of what setup steps 4 and 5 made. Default `rg-<prefix>-launchpad`, `st<prefix>launchpad`, `primary_region` |
+| `launchpad` | no | `resource_group`, `storage_account` and `location` of what setup steps 4 and 5 made. Default `rg-<prefix>-launchpad`, `st<prefix>launchpadprod`, `primary_region` |
 
 ## `landingzones/<workload>/<workload>-<env>.yaml`
 

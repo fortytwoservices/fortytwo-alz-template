@@ -2,7 +2,7 @@ locals {
   # The customer: tenant, subscriptions, regions, naming, GitHub organization (docs/configuration.md).
   customer = yamldecode(file("${path.root}/../config/customer.yaml"))
   github   = local.customer.github
-  prefix   = local.customer.prefix
+  prefix   = tostring(local.customer.prefix)
   region   = local.customer.primary_region
 
   # This repo, the platform repo. Its workflows sign in to Azure as the identities below.
@@ -16,18 +16,25 @@ locals {
   required_approvals = try(local.github.required_approvals, 1)
   admins_bypass      = try(local.github.admins_bypass, false)
 
-  tenant_id     = local.customer.tenant_id
-  subscriptions = { for name, id in local.customer.subscriptions : name => "/subscriptions/${lower(id)}" }
-  management    = local.subscriptions.management
-  connectivity  = local.subscriptions.connectivity
-  top_group     = "/providers/Microsoft.Management/managementGroups/${local.customer.top_management_group}"
-  tags          = { ManagedBy = "fortytwo-alz", Component = "launchpad" }
+  tenant_id = local.customer.tenant_id
+  # identity is optional: left out, empty or a placeholder (00000000-0000-0000-0000-...) while identity isn't deployed.
+  subscriptions = {
+    for name, id in local.customer.subscriptions : name => "/subscriptions/${lower(id)}"
+    if name != "identity" || (try(id, null) != null && !startswith(try(id, ""), "00000000-0000-0000-0000-"))
+  }
+  management   = local.subscriptions.management
+  connectivity = local.subscriptions.connectivity
+  # The top group: its display name, by default the customer's name; its ID, the same with hyphens for spaces.
+  top_name  = tostring(try(local.customer.top_management_group, local.customer.name))
+  top_id    = replace(local.top_name, " ", "-")
+  top_group = "/providers/Microsoft.Management/managementGroups/${local.top_id}"
+  tags      = { ManagedBy = "fortytwo-alz", Component = "launchpad" }
 
   # What launchpad/prepare.sh made before the first run, in the management subscription. launchpad: in customer.yaml
   # overrides the names: prepare.sh writes the state account's there when its default name is taken.
   launchpad = {
     resource_group  = try(local.customer.launchpad.resource_group, "rg-${local.prefix}-launchpad")
-    storage_account = try(local.customer.launchpad.storage_account, "st${local.prefix}launchpad")
+    storage_account = try(local.customer.launchpad.storage_account, "st${local.prefix}launchpadprod")
     location        = try(local.customer.launchpad.location, local.region)
   }
   resource_group_id = "${local.management}/resourceGroups/${local.launchpad.resource_group}"
@@ -77,12 +84,19 @@ resource "terraform_data" "customer" {
 
   lifecycle {
     precondition {
-      condition     = can(regex("^[a-z][a-z0-9]{1,7}$", local.prefix))
-      error_message = "customer.yaml: prefix must be 2 to 8 lower-case letters and digits, starting with a letter."
+      condition     = can(regex("^[a-z0-9]{2,8}$", local.prefix))
+      error_message = "customer.yaml: prefix must be 2 to 8 lower-case letters and digits."
     }
     precondition {
-      condition     = alltrue([for name in ["management", "connectivity", "identity"] : can(regex("^[0-9a-fA-F-]{36}$", local.customer.subscriptions[name]))])
-      error_message = "customer.yaml: subscriptions needs the IDs of management, connectivity and identity."
+      condition = alltrue([
+        for name in ["management", "connectivity"] :
+        can(regex("^[0-9a-fA-F-]{36}$", local.customer.subscriptions[name])) && !startswith(local.customer.subscriptions[name], "00000000-0000-0000-0000-")
+      ])
+      error_message = "customer.yaml: subscriptions needs the IDs of management and connectivity (identity is optional)."
+    }
+    precondition {
+      condition     = can(regex("^[A-Za-z0-9._()-]{1,90}$", local.top_id)) && !endswith(local.top_id, ".")
+      error_message = "customer.yaml: the top management group's ID, ${local.top_id}, may hold only letters, digits and - _ . ( ), at most 90, not ending in a period."
     }
     precondition {
       condition     = can(regex("^[0-9a-fA-F-]{36}$", local.tenant_id))

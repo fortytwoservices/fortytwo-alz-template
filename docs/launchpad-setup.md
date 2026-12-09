@@ -80,9 +80,9 @@ itself anything in Entra, Global Administrator included.
 ## Step by step
 
 **You need:**
-- the customer's tenant, with three subscriptions for management, connectivity and identity, made under the
+- the customer's tenant, with subscriptions for management, connectivity and (optional) identity, made under the
   customer's own billing;
-- a Global Administrator who is Owner of those three subscriptions, for step 3;
+- a Global Administrator who is Owner of those subscriptions, for step 3;
 - an owner of the customer's GitHub organization, for steps 1 and 2;
 - `az`, `gh`, `git` and `openssl` installed locally.
 
@@ -129,12 +129,12 @@ gh auth login
 launchpad/prepare.sh --dry-run
 launchpad/prepare.sh
 ```
-It asks for the customer's name and prefix, the tenant, region and top management group, the three subscriptions,
+It asks for the customer's name and prefix, the tenant, region and top management group, the platform subscriptions,
 the GitHub repo and reviewers, and the three Apps' client IDs and key files. Then:
 
 | | What it makes | Rights it uses |
 |---|---|---|
-| 1 | The top management group, and the three platform subscriptions moved into it | Creating a group under the tenant root; Owner on the subscriptions |
+| 1 | The top management group, and the platform subscriptions moved into it | Creating a group under the tenant root; Owner on the subscriptions |
 | 2 | Launchpad's resource group, state account (Entra ID only, versions, 30 days of soft delete) and its `launchpad` container | Owner on management |
 | 3 | The identities `id-<prefix>-launchpad-plan`, `-launchpad-apply`, `-vending-plan` and `-vending-apply`, and launchpad's federated credentials, on GitHub's immutable subject | The same |
 | 4 | Launchpad's roles (the permissions table above) | Owner on the top group |
