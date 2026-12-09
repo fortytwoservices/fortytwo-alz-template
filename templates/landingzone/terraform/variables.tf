@@ -28,7 +28,7 @@ variable "landingzone" {
       address_space        = list(string) # ["10.100.4.0/24"]
       dns_servers          = list(string) # the hub's, which resolve Private Link names
       route_table_id       = optional(string)
-      subnets = map(object({ # by the name in the landing zone's file: app, data
+      subnets = map(object({ # by the name in the landing zone's file: workload, private_endpoints
         id                        = string
         name                      = string
         address_prefix            = string

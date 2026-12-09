@@ -18,4 +18,5 @@
 #   tags      = var.landingzone.tags
 # }
 #
-# The landing zone's network, by ID: var.landingzone.network.subnets["app"].id, .virtual_network_id, .address_space.
+# The landing zone's network, by ID: var.landingzone.network.subnets["workload"].id,
+# .subnets["private_endpoints"].id, .virtual_network_id, .address_space.

@@ -2,14 +2,16 @@
 # environment: dev. Schema: docs/configuration.md (draft).
 
 owner: app1-team@fortytwo.example
-cost_center: "4712"
 archetype: corp
 region: norwayeast
 network:
-  size: 24
+  size: 24                  # the spoke: a /24, 256 addresses
+  # Prefix length of each subnet. Azure keeps 5 addresses in every subnet. Every subnet gets an NSG and the spoke's
+  # route table. Together they use 192 of the /24's 256 addresses; the last /26 stays free for a delegated subnet
+  # (App Service integration /26, Container Apps /27) or a second workload subnet.
   subnets:
-    app: 26
-    data: 27
+    workload: 25            # the workload's VMs, NICs and integrations: 123 usable addresses
+    private_endpoints: 26   # one address per private endpoint (more for some, such as multi-region Cosmos DB): 59 usable
 access:
   reader: true
   owner: true
