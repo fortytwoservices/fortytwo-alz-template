@@ -1,0 +1,17 @@
+# Changelog
+
+## 0.1.0 (2026-12-09)
+
+
+### ⚠ BREAKING CHANGES
+
+* **vending:** subscription_id is required in every landing zone file.
+
+### Features
+
+* **launchpad:** identities, state, roles and repo setup ([7b1c92a](https://github.com/fortytwoservices/fortytwo-alz-template/commit/7b1c92ab515079684963d3d624b3132e47f2ac08))
+* **launchpad:** prepare.sh for the setup, and landing zones that name their subscription ([3ced197](https://github.com/fortytwoservices/fortytwo-alz-template/commit/3ced19772abaea6feba2ef1f5e4050deea5f6c69))
+* **launchpad:** prepare.sh makes what launchpad needs before its first run ([296fcf0](https://github.com/fortytwoservices/fortytwo-alz-template/commit/296fcf0b8913d9cc4c01698cc20223d22f9514c8))
+* **launchpad:** vending identities made by hand, with Graph roles granted in setup ([a126538](https://github.com/fortytwoservices/fortytwo-alz-template/commit/a126538e48470184ee64dfb53c6b6450e1f97f4f))
+* repository layout, workflows and launchpad ([683c0b3](https://github.com/fortytwoservices/fortytwo-alz-template/commit/683c0b34ecf5b197bc201763fbb8dfe1bddf7aa0))
+* **vending:** landing zones name their subscription; vending never creates one ([224892d](https://github.com/fortytwoservices/fortytwo-alz-template/commit/224892de9b33f57f6afb7cc60b2b7e66ac7ed3c6))
