@@ -1,5 +1,5 @@
-# Launchpad's resource group and state account, made by hand and imported (imports.tf). The account holds the state
-# of all three roots, one container each. Every identity reads or writes its own container only (roles.tf).
+# Launchpad's resource group and state account, made by prepare.sh and imported (imports.tf). The account holds the
+# state of all three roots, one container each. Every identity reads or writes its own container only (roles.tf).
 # Entra ID only: account keys and key-signed SAS are refused. Versions and soft delete keep earlier states.
 
 resource "azapi_resource" "resource_group" {
@@ -55,7 +55,7 @@ resource "azapi_update_resource" "blob_service" {
   }
 }
 
-# launchpad (made by hand, imported), platform and vending.
+# launchpad (made by prepare.sh, imported), platform and vending.
 resource "azapi_resource" "container" {
   for_each = local.roots
 

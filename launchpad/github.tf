@@ -12,7 +12,8 @@ data "github_user" "reviewer" {
 }
 
 # One environment per root and kind. <root>-plan: any branch, no review. <root>-apply: main only, and on Enterprise a
-# reviewer approves each run. launchpad-plan and launchpad-apply were made by hand and are imported (imports.tf).
+# reviewer approves each run. launchpad-plan and launchpad-apply were made by launchpad/prepare.sh and are imported
+# (imports.tf).
 resource "github_repository_environment" "this" {
   for_each = local.environments
 
@@ -38,7 +39,7 @@ resource "github_repository_environment" "this" {
   depends_on = [terraform_data.customer]
 }
 
-# main only. launchpad-apply's rule was made by hand with its environment (step 2) and stays as it is.
+# main only. launchpad-apply's rule was made by launchpad/prepare.sh with its environment, and stays as it is.
 resource "github_repository_environment_deployment_policy" "main" {
   for_each = { for key, environment in local.environments : key => environment if environment.kind == "apply" && environment.root != "launchpad" }
 
@@ -58,7 +59,7 @@ resource "github_actions_environment_variable" "this" {
 }
 
 # The key that encrypts the plan handed from plan to apply: one per root, the same on its two environments.
-# launchpad's own was set by hand (step 2).
+# launchpad's own was set by launchpad/prepare.sh.
 resource "random_password" "tfplan" {
   for_each = toset(["platform", "vending"])
 

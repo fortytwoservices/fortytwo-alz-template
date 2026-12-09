@@ -1,7 +1,9 @@
 # The rights of the platform and vending identities (docs/launchpad-setup.md, "Roles that launchpad grants").
-# Launchpad's own rights were granted by hand (step 6) and stay outside launchpad's code: it never changes its own.
+# Launchpad's own rights were granted by launchpad/prepare.sh and stay outside launchpad's code: it never changes its
+# own.
 #
-# Vending's rights on the landing zones management group come from platform, which creates that group.
+# Vending's rights on the landing zone management groups and on <top>-unused-subscriptions come from platform, which
+# creates those groups.
 
 locals {
   # Built-in roles by ID. Azure stores a role's ID in the form of the assignment's scope: the subscription's own form

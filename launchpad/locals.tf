@@ -23,8 +23,8 @@ locals {
   top_group     = "/providers/Microsoft.Management/managementGroups/${local.customer.top_management_group}"
   tags          = { ManagedBy = "fortytwo-alz", Component = "launchpad" }
 
-  # What a person made before the first run (docs/launchpad-setup.md, steps 4 and 5), in the management subscription.
-  # launchpad: in customer.yaml overrides the names, for a customer whose own naming they follow.
+  # What launchpad/prepare.sh made before the first run, in the management subscription. launchpad: in customer.yaml
+  # overrides the names: prepare.sh writes the state account's there when its default name is taken.
   launchpad = {
     resource_group  = try(local.customer.launchpad.resource_group, "rg-${local.prefix}-launchpad")
     storage_account = try(local.customer.launchpad.storage_account, "st${local.prefix}launchpad")
