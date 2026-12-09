@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.1](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.3.0...v0.3.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **workflows:** the plan's read-only App token asks for actions_variables ([bb333d5](https://github.com/fortytwoservices/fortytwo-alz-template/commit/bb333d54b2cee7c7623380a05b45b53d92f4f956))
+* **workflows:** the plan's read-only App token asks for actions_variables ([8e86bc2](https://github.com/fortytwoservices/fortytwo-alz-template/commit/8e86bc2b1ae3c68f82baf7a4f8c423c7f69e6f2c))
+
 ## [0.3.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.2.0...v0.3.0) (2026-12-09)
 
 
