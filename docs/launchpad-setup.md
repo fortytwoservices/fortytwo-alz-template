@@ -54,7 +54,7 @@ launchpad's `TFPLAN_PASSPHRASE`. Launchpad never manages those.
 |---|---|---|---|
 | `id-<prefix>-launchpad-apply` | Top management group `<top>` | Owner | Creates the resource groups, identities and state containers in the platform subscriptions. Assigns roles, including Owner, to the platform and vending identities anywhere below the top group. |
 | | The state account | Storage Blob Data Contributor | Reads and writes its own state, and writes platform's and vending's first, empty states. Owner doesn't include blob data access. |
-| | GitHub, through the customer's deploy App | Repository: Administration (write), Environments (write), Variables (write), Secrets (write), Metadata (read). Organization: Members (read) | Sets up this repo: the environments with their branch rules, reviewers, variables and secrets; the rulesets; Actions access; `LAUNCHPAD_READY`. Reads teams in order to name reviewers. |
+| | GitHub, through the customer's deploy App | Repository: Administration (write), Environments (write), Variables (write), Secrets (write), Actions (read), Metadata (read). Organization: Members (read) | Sets up this repo: the environments with their branch rules, reviewers, variables and secrets; the rulesets; Actions access; `LAUNCHPAD_READY`. Reads teams in order to name reviewers. |
 | | Microsoft Graph | None | Managed identities are Azure resources, not app registrations. |
 | `id-<prefix>-launchpad-plan` | Top management group `<top>` | Reader | Plans against everything launchpad manages. |
 | | Its state container, `launchpad` | Storage Blob Data Reader | Reads the state. The plan runs with `-lock=false`. |

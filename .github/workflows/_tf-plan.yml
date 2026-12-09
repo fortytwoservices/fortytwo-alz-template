@@ -125,6 +125,7 @@ jobs:
           client-id: ${{ vars.GH_APP_CLIENT_ID }}
           private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
+          permission-actions: read # reading an environment and its branch rules
           permission-administration: read
           permission-contents: read
           permission-environments: read
