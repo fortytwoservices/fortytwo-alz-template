@@ -1,0 +1,24 @@
+# app1 in prod. Schema: docs/configuration.md (draft).
+
+owner: app1-lead@fortytwo.example   # a user (UPN): the Owner tag, and owner of this landing zone's Entra groups
+archetype: corp
+region: norwayeast
+network:
+  size: 24                  # the spoke: a /24, 256 addresses
+  # Prefix length of each subnet. Azure keeps 5 addresses in every subnet. Every subnet gets an NSG and the spoke's
+  # route table. Together they use 192 of the /24's 256 addresses; the last /26 stays free for a delegated subnet
+  # (App Service integration /26, Container Apps /27) or a second workload subnet.
+  subnets:
+    workload: 25            # the workload's VMs, NICs and integrations: 123 usable addresses
+    private_endpoints: 26   # one address per private endpoint (more for some, such as multi-region Cosmos DB): 59 usable
+# This landing zone's Entra groups: each key listed makes one group, grp-<prefix>-app1-prod-<key>, with the role of
+# the same name on this landing zone's subscription. A key left out, or commented out, makes no group.
+# Keys: owner, contributor, reader. Under each, its members: users (UPN), or groups and service principals
+# (object ID). An empty list makes the group with no members.
+rbac_entra_groups:
+  owner:
+    - app1-lead@fortytwo.example
+  # contributor:
+  #   - app1-developer@fortytwo.example
+  reader:
+    - app1-developer@fortytwo.example

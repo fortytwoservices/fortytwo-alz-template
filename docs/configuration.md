@@ -1,0 +1,59 @@
+# Configuration (draft)
+
+The customer's settings, read by Terraform with `yamldecode`. Each root checks them with `validation` and `check`
+blocks. The schema is a draft and will settle as the roots are built.
+
+## `config/customer.yaml`
+
+Read by launchpad, platform and vending. A key added in a later release must be optional, with a default.
+
+| Key | Required | Meaning |
+|---|---|---|
+| `name` | yes | The customer's name |
+| `prefix` | yes | 2 to 8 lower-case letters and digits: the customer's code in every name |
+| `tenant_id` | yes | The Entra tenant |
+| `primary_region` | yes | Where launchpad's and the platform's shared resources go |
+| `top_management_group` | yes | The group made by hand (setup, step 3). Everything is built below it |
+| `subscriptions` | yes | `management`, `connectivity` and `identity`: subscription IDs |
+| `github.organization`, `github.repository` | yes | This repo |
+| `github.plan` | no | `enterprise` (default) or `team`. Team allows no reviewers on environments in private repos |
+| `github.reviewers` | on Enterprise | `teams` (slugs) and `users` (logins) who approve each apply. They need access to the repo |
+| `github.required_approvals` | no | Approvals a pull request to `main` needs. Default 1 |
+| `github.admins_bypass` | no | Repository admins may merge without those approvals. Default false |
+| `launchpad` | no | `resource_group`, `storage_account` and `location` of what setup steps 4 and 5 made. Default `rg-<prefix>-launchpad`, `st<prefix>launchpad`, `primary_region` |
+
+## `landingzones/<workload>/<workload>-<env>.yaml`
+
+- **One folder per workload**, which vending turns into one repo, named after the folder.
+- **One file per environment.** The environment's name is the file name without `<workload>-`. A file whose name
+  doesn't start with its folder's name is refused.
+- **Each file is one landing zone:**
+  - a subscription;
+  - a spoke network;
+  - plan and apply identities;
+  - its own state;
+  - its Entra groups, from `rbac_entra_groups` (below);
+  - the GitHub environments `<workload>-<env>-plan` and `<workload>-<env>-apply` in the workload's repo.
+
+**`owner`**: a user's UPN. It becomes the `Owner` tag, and the owner of the landing zone's Entra groups.
+
+**`rbac_entra_groups`**: the landing zone's own Entra groups, made by vending when the landing zone is made.
+- **Each key listed makes one group** named `grp-<prefix>-<workload>-<env>-<key>`. The group gets the built-in role of
+  the same name on the landing zone's subscription. A key left out, or commented out, makes no group, and taking a key
+  out deletes its group.
+- **The keys:** `owner` (Owner), `contributor` (Contributor) and `reader` (Reader). Any other key is refused.
+- **Under each key, its members:** users by UPN, or groups and service principals by object ID. An empty list makes
+  the group with no members.
+- **Owners of each group:** the landing zone's `owner`, and vending's apply identity, which created it and keeps it.
+
+```yaml
+owner: app1-lead@fortytwo.example
+rbac_entra_groups:
+  owner:
+    - app1-lead@fortytwo.example
+  reader:
+    - app1-developer@fortytwo.example
+```
+
+See `landingzones/app1/` for an example. Still open: how address ranges are given, how names stay stable, where
+firewall rules live, and the promotion order (`design.md`, open items).

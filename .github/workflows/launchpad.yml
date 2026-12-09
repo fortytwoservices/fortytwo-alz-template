@@ -1,0 +1,73 @@
+# Launchpad: plans and applies the launchpad/ root. Synced from Fortytwo: do not edit in a customer repo.
+# Sets up this repo, and the identities, state and GitHub environments for platform and vending
+# (docs/launchpad-setup.md).
+# Pull requests plan in the GitHub environment launchpad-plan. A push to main plans, then applies in launchpad-apply once
+# its reviewers approve. A manual run plans, or plans and applies.
+name: Launchpad
+run-name: "Launchpad - terraform ${{ inputs.tf_action || (github.event_name == 'push' && 'apply' || 'plan') }} - by @${{ github.actor }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      tf_action:
+        description: "Terraform action"
+        required: true
+        type: choice
+        options: [plan, apply]
+        default: plan
+      tf_log_level:
+        description: "Terraform log level"
+        required: true
+        type: choice
+        options: ["OFF", TRACE, DEBUG, INFO, WARN, ERROR]
+        default: "OFF"
+  pull_request:
+    branches: [main]
+    paths:
+      - 'launchpad/**'
+      - 'config/**'
+      - '.terraform-version'
+  push:
+    branches: [main]
+    paths:
+      - 'launchpad/**'
+      - 'config/**'
+      - '.terraform-version'
+
+# A pull request's newer push cancels its older plan; runs on main queue.
+concurrency:
+  group: launchpad-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write
+
+jobs:
+  plan:
+    name: Plan
+    # Once the deploy App is set up (docs/launchpad-setup.md, step 2). Fortytwo's source repo has none, so never there.
+    if: vars.GH_APP_CLIENT_ID != ''
+    uses: ./.github/workflows/_tf-plan.yml
+    with:
+      environment: launchpad
+      working_directory: launchpad
+      github_app: true
+      tf_action: ${{ inputs.tf_action || 'plan' }}
+      tf_log_level: ${{ inputs.tf_log_level || 'OFF' }}
+    secrets: inherit # the deploy App's key (GH_APP_PRIVATE_KEY), a repository secret
+
+  apply:
+    name: Apply
+    needs: plan
+    if: >-
+      github.ref == 'refs/heads/main' && needs.plan.outputs.exitcode == '2'
+      && (github.event_name == 'push' || inputs.tf_action == 'apply')
+    uses: ./.github/workflows/_tf-apply.yml
+    with:
+      environment: launchpad
+      working_directory: launchpad
+      github_app: true
+      tf_log_level: ${{ inputs.tf_log_level || 'OFF' }}
+    secrets: inherit

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Azure/Azure-Landing-Zones-Library/main/schemas/library_metadata.json",
+  "name": "fortytwo",
+  "display_name": "Fortytwo managed landing zones",
+  "description": "Fortytwo's additions to the Azure Landing Zones library. Customer-specific values come from config/customer.yaml.",
+  "dependencies": [
+    {
+      "path": "platform/alz",
+      "ref": "2026.10.0"
+    }
+  ]
+}

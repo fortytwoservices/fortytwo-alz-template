@@ -1,0 +1,267 @@
+# Fortytwo ALZ product: design (working draft)
+
+Status: agreed in design discussion 2026-12-07/08. Not built yet. Independent of mlz-core's current setup.
+Research behind it: "Replicating landing zone IaC to customers" (Fortytwo's internal research report, 2026-12-07).
+
+## 1. Distribution model
+
+- **One internal repo is the product source.** It is public. It is also "customer zero": its own `config/` and
+  `landingzones/` describe Fortytwo's internal test tenant.
+- **Onboarding:** the repo is copied once into a new repo in the customer's GitHub org.
+- **Updates are pulled by the customer, never pushed by Fortytwo.** `sync.yml` runs in the customer's repo, on a
+  schedule or by hand. It reads Fortytwo's public releases and opens a pull request with the new release.
+  Fortytwo holds no write access to any customer. A compromised Fortytwo GitHub can publish a bad release but
+  cannot reach into customer orgs; the customer's PR review, plan, and optional delay are the guard.
+- **What is synced:** `.github/workflows/`, `.github/config/` and `launchpad/` only. Everything else is a one-time copy at
+  onboarding and belongs to the customer afterwards.
+- **Module updates come from Dependabot** in the customer repo, which bumps the Fortytwo module refs in
+  `platform/` and `vending/`.
+- **Credentials:** a GitHub App owned by the customer, created in their org at onboarding. `GITHUB_TOKEN` cannot
+  push changes under `.github/workflows/`, and pull requests it opens trigger no workflows. Fortytwo never holds
+  the App's key.
+
+## 2. Customer platform repo layout
+
+```
+.github/workflows/                 synced     launchpad.yml, platform.yml, vending.yml, sync.yml, fortytwo-files.yml, _tf-plan.yml, _tf-apply.yml
+launchpad/                         synced     root; own state in its own state account
+config/customer.yaml               one-time   tenant, subscriptions, regions, naming, GitHub org
+landingzones/<workload>/<workload>-<env>.yaml   one-time (examples), then customer
+platform/                          one-time   root: calls Fortytwo connectivity/management/identity modules, plus customer code beside them
+vending/                           one-time   root: reads landingzones/, calls the Fortytwo vending module, plus customer code
+.github/dependabot.yml             one-time   bumps Fortytwo module refs (group them into one PR per root)
+.fortytwo/release.json             synced     product release and a hash of every synced file
+```
+
+- **Reusable workflows** must sit directly in `.github/workflows/`, because GitHub reads no subfolders. They are
+  named with a `_` prefix.
+- **Two levels only.** Level 1 is the customer repo's roots plus the customer's own `.tf` files. Level 2 is the
+  versioned Fortytwo modules. There are no wrapper module repos.
+- **Module outputs are a contract.** Customer code references them. Removing or renaming an output, or deleting a
+  `moved` block, is a breaking change.
+- **`config/customer.yaml`** is read by all three roots (`yamldecode`) and passed to the modules as a typed
+  variable. New keys must be `optional()` with a default; a new required key makes a breaking release.
+
+## 3. Roots and state
+
+| Root | State | Notes |
+|---|---|---|
+| launchpad | own account | Bootstrapped by hand (`launchpad-setup.md`): the platform repo, copied from Fortytwo's; the launchpad identities with federated credentials; its state account; the two GitHub Apps; the `launchpad-plan` and `launchpad-apply` environments. Its first apply imports what it should own (`import` blocks). Then it sets up the rest of this repo and creates the identities, state and GitHub environments for platform and vending. |
+| platform | own | Connectivity, management and identity in one root. |
+| vending | own | Reads the same `landingzones/` files as platform. |
+
+Each root has one caller workflow (`launchpad.yml`, `platform.yml`, `vending.yml`). All three use the reusable
+`_tf-*` workflows.
+
+## 4. Landing zones
+
+```
+landingzones/
+  app1/
+    app1-dev.yaml
+    app1-prod.yaml
+```
+
+- The folder name is the workload. It produces one landing zone repo, `app1`.
+- The environment name is the file name without the folder prefix. A file whose prefix doesn't match its
+  folder is refused.
+- **Vending creates and manages everything that belongs to a landing zone.** For each workload:
+  - the landing zone repo, created from the folder name.
+
+  For each environment:
+  - the caller workflow in the landing zone repo;
+  - the GitHub environments `<workload>-<env>-plan` and `<workload>-<env>-apply`;
+  - their environment variables;
+  - the Azure identities for plan and apply, with federated credentials that trust only their own GitHub
+    environment;
+  - its own Entra groups, one for each key under `rbac_entra_groups` (`owner`, `contributor`, `reader`), each with
+    that role on the landing zone's subscription, the members listed under it, and the landing zone's `owner` as
+    the group's owner;
+  - the spoke network: VNet, subnets, NSGs and route table, and its peering to the hub.
+
+## 5. Landing zone repo (`app1`)
+
+```
+terraform/
+  *.tf                 generic: every resource in the landing zone, the same for all environments
+  tfvars/
+    dev/*.tfvars       every file in the folder is loaded for dev
+    prod/*.tfvars
+```
+
+- **One codebase for every environment.** Values specific to an environment live in `terraform/tfvars/<env>/`,
+  as tfvars only.
+- **Every `*.tfvars` file in the environment's folder is passed with `-var-file`, in name order.** When two files
+  set the same variable, the later one wins.
+- **What triggers what:**
+  - A change in `terraform/tfvars/<env>/` runs that environment's workflow only.
+  - A change to the generic code (`terraform/` outside `tfvars/`, including `.terraform.lock.hcl`) runs the
+    combined workflow, which calls each environment's workflow in order. Each environment must succeed before
+    the next starts. The individual environment workflows don't trigger on their own.
+  - A pull request that changes both must not run an environment twice. Handled in the workflows, which are based
+    on the example workflows (section 8).
+- **GitHub environments:**
+  - `app1-dev-plan`: open to pull requests.
+  - `app1-dev-apply`: `main` only, with reviewers.
+  - The same pair for every other environment.
+- **Federated credential subjects:** `...:environment:app1-dev-plan` → plan identity (Reader);
+  `...:environment:app1-dev-apply` → apply identity.
+- **Workflows, written by vending.** Callers live in the landing zone repo; the reusable `_tf-*` workflows are
+  called from the customer's platform repo `@main` (same org; the platform repo allows access from the
+  organization's repositories).
+  - Change to `environments/<env>/` only: that environment's workflow plans or applies.
+  - Change to shared code: one collective workflow runs every environment in promotion order. Each environment
+    must succeed before the next starts. The individual environment workflows don't trigger.
+  - Promotion order: (open, see section 8).
+
+## 6. GitHub environment variables
+
+Vending sets these on each landing zone environment, and launchpad sets them for the platform roots:
+
+| Variable | Notes |
+|---|---|
+| `AZURE_TENANT_ID` | |
+| `AZURE_SUBSCRIPTION_ID` | |
+| `AZURE_CLIENT_ID` | The plan identity on `*-plan`, the apply identity on `*-apply` |
+| `TFSTATE_RESOURCE_GROUP` | |
+| `TFSTATE_STORAGE_ACCOUNT` | |
+| `TFSTATE_CONTAINER` | |
+| `TFSTATE_KEY` | |
+
+The reusable workflows take only the root folder and the environment name as inputs. Everything else comes from
+`vars.*`.
+
+**What vending made, for the workload's Terraform.** On each landing zone environment (`-plan` and `-apply`), vending
+also sets `LANDINGZONE`: one JSON variable with everything the workload's code may need. It contains:
+- the subscription and region;
+- the naming values;
+- the resource IDs and names of the network's resource group, virtual network, subnets, NSGs and route table;
+- the address space, the subnets' prefixes and the DNS servers;
+- the hub;
+- vending's resource groups and the Entra groups;
+- the tags.
+
+`_tf-plan.yml` and `_tf-apply.yml` pass it as `TF_VAR_landingzone`, and the landing zone repo's starter declares it as a
+typed object (`templates/landingzone/terraform/variables.tf`). New keys are added as `optional()`.
+
+- **Why environment variables, not repository ones:** every environment has its own network.
+- **Why one JSON value, not one variable per fact:** GitHub stores variable names in upper case, while Terraform
+  matches `TF_VAR_` names exactly. One typed object also keeps the contract in a single place.
+- **Vending writes nothing into the repo after it is made.** A change to `LANDINGZONE` doesn't start a run by
+  itself: the next run picks it up, or vending's apply can dispatch the repo's workflows.
+
+## 7. Call home: deferred, design for it now
+
+**Goal:** each customer deployment reports its status to Fortytwo, for a fleet dashboard and alerts.
+
+**Planned shape:**
+
+- **The report step.** `_tf-plan.yml` and `_tf-apply.yml` end with a step that requests a GitHub OIDC token with audience
+  `https://status.fortytwo.io` and POSTs JSON to Fortytwo.
+  - No secret is stored in the customer's repo.
+  - Azure's federated credentials accept only the audience `api://AzureADTokenExchange`, so the token can't be
+    used against the customer's Azure.
+  - The step runs with `continue-on-error`.
+- **Identity comes from the signed token claims:** `repository_owner_id` identifies the customer, plus
+  `repository` and `job_workflow_sha`.
+- **The payload:**
+  - the release (from `.fortytwo/release.json`);
+  - the root and the environment;
+  - the modules and their versions (`terraform modules -json`);
+  - the Terraform and provider versions;
+  - the result (applied / no changes / failed);
+  - whether drift was found;
+  - whether any synced files were modified;
+  - how long the sync pull request has been open.
+- **Sent on every run on `main`, plus a daily scheduled run.** Silence is the main alarm.
+- **The receiving side:** API Management with `validate-jwt` against GitHub's OIDC configuration, checking the
+  audience and the allow-listed owner IDs. It forwards to the Logs Ingestion API (Log Analytics), and a
+  Workbook or Grafana dashboard sits on top. It is all Terraform.
+- **Alerts:**
+  - no report for 3 days;
+  - more than one release behind, or more than 30 days behind;
+  - a sync pull request open longer than 14 days;
+  - synced files modified;
+  - the last apply failed.
+
+**Keep in place now so this is easy later:**
+
+- `id-token: write` on the deploy jobs;
+- the final step of `_tf-plan.yml` and `_tf-apply.yml` (in place, disabled);
+- `.fortytwo/release.json` in every repo;
+- landing zone repos use the same reusable workflows, so they report too.
+
+## 7b. Terraform content: reused from mlz-core, restructured
+
+The Azure resources, the module choices (`az-tf-mlz-*` and AVM) and the ALZ setup are taken from mlz-core
+(v0.16.5) and moved into this structure. Nothing new is designed here.
+
+This is a fresh start in a new repo. Nothing mlz-core deployed is kept: everything is destroyed and deployed
+again, with no `import` or `moved` blocks for it. The mlz-core and canary repos are archived later. The
+population plan was kept outside this repo.
+
+| mlz-core today | New home | Module choices kept |
+|---|---|---|
+| `bootstrap/terraform`: state account, pipeline identities, GitHub environments and variables, runners, hub-peering custom role | `launchpad/` | `az-tf-mlz-github-runners` v0.1.0 (optional). azapi and the GitHub provider directly. The top management group becomes the manual step 3. |
+| `governance/terraform`: management group hierarchy, ALZ policies, management resources | `platform/` | `Azure/avm-ptn-alz/azurerm` 0.22.0 with the ALZ library refs and the custom lib (`governance/lib/`); `az-tf-mlz-management` v0.2.0 |
+| `platform/terraform`: hubs | `platform/` | `az-tf-mlz-connectivity-hub` v0.1.0 |
+| `platform/networks/terraform`: management and identity networks | `platform/` | `modules/platform-network` (AVM `avm-res-network-virtualnetwork` plus its peering submodule, `az-tf-mlz-route-table` v0.1.1). It becomes a Fortytwo module repo. |
+| `platform/rules/terraform`: firewall rules | `platform/` | `az-tf-mlz-azure-firewall//modules/rule_collection_group` v0.1.4 |
+| `vending/terraform`: subscription, network, identities, state, workload repo | `vending/` | `Azure/avm-ptn-alz-sub-vending/azure` 0.3.4; `az-tf-mlz-route-table` v0.1.1; azapi and the GitHub provider |
+| `modules/naming` (names from the customer's template) | A Fortytwo module repo, used by all three roots and the landing zone repos | Unchanged |
+| `starter/mlz-workload` | The landing zone repo's starting content (`terraform/` and `tfvars/<env>/`) | |
+
+Providers and versions as in mlz-core: azapi `~> 2.13`, GitHub `~> 6.6`, time `~> 0.13`, and Terraform 1.17.0.
+mlz-core uses no `azurecaf` or tfcaf provider: names come from its own naming module, built on CAF's
+abbreviations.
+
+**Logic that moves from Python into Terraform.** mlz-core turns YAML into JSON with Python (`tools/mlz`) before
+Terraform runs. Here, Terraform reads the YAML itself (`yamldecode`). The Python work has to move or be dropped:
+
+| Python today | Where it goes |
+|---|---|
+| Layered defaults: all landing zones, then the workload, then the environment | `merge()` in locals |
+| Checks with readable errors | Variable `validation` blocks, plus `check` blocks and preconditions |
+| Naming | Already Terraform (`modules/naming`) |
+| Names recorded once and then kept (`names.yaml`), so a template change never renames resources | Open: names in state (`terraform_data`), or an explicit override in the YAML |
+| IP allocator (`ip-plan.yaml`, committed by the pipeline) | Open: fixed address ranges in each landing zone's YAML, or Azure Virtual Network Manager IP address pools (verify availability and provider support) |
+| Contracts between roles (`_generated/*.yaml` by pull request) | Gone. Platform and vending share a repo: vending finds platform's resources with data sources, by their names. It doesn't read platform's state, which would need access to it. |
+| Values for the workload repo (`mlz.auto.tfvars.json`) | The GitHub environment variable `LANDINGZONE` (JSON) on each landing zone environment, which the pipeline passes as `var.landingzone` (section 6). |
+
+## 8. Workflows
+
+Built from Fortytwo's example workflows: reusable plan and apply workflows; callers with a `workflow_dispatch`
+plan/apply choice and a log level; one caller for each environment with path filters; a combined caller that
+runs the environments in order; and the plan handed to the apply as a GPG-encrypted artifact, so the apply makes
+exactly the reviewed changes. Details: `workflows.md`.
+
+- **No `_tf-deploy.yml`.** A landing zone repo calls the platform repo's workflows, and a workflow called from another
+  repo cannot reliably call its siblings with `./`. So each caller has its own plan and apply jobs, as the examples
+  do, and calls `_tf-plan.yml` and `_tf-apply.yml` directly.
+- **IDs come from GitHub environment variables**, not from inputs or secrets as in the examples. The callers pass
+  only names and paths.
+- **Dependabot pull requests are planned**; the examples skipped them.
+
+## 9. Open items
+
+- **IP allocation without Python:** fixed ranges in the YAML, or Azure Virtual Network Manager IP address pools.
+- **Keeping names stable** when the naming template changes.
+- **Where firewall rules live:** their own folder (as in mlz-core), or inside each landing zone's YAML.
+
+- **Promotion order** for the collective workflow: an explicit key in each environment file, or a default
+  order by name.
+- **Vending state:** one state for all landing zones, or one per landing zone or environment. This sets the blast
+  radius and who approves what.
+- **Owner group:** standing Owner, or eligible through PIM (needs Entra ID P2), given that changes go through code.
+- **Apply identity's role:** Contributor plus Role Based Access Control Administrator with a condition that
+  limits which roles it may assign, rather than Owner.
+- **GitHub Apps:** one App for sync (platform repo: contents, pull requests, workflows) and a separate one for
+  vending (create repos, administration, environments, variables, workflow files), for least privilege.
+- **Graph permissions** for vending's identities, granted by hand in setup, so launchpad needs no rights in Entra:
+  apply `Group.Create` (and ownership of the groups it creates, rather than `Group.ReadWrite.All`) and
+  `User.ReadBasic.All`; plan `Group.Read.All` and `User.ReadBasic.All`. The vending identities are made by hand for
+  this, and launchpad imports them.
+- **To verify on a test org:**
+  - Dependabot pull requests can get an OIDC token and read `vars` for the plan;
+  - Dependabot updates Terraform git `?ref=` tags as expected, and grouping works;
+  - a plan environment can be used without creating deployment records.

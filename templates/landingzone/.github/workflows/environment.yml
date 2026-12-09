@@ -1,0 +1,98 @@
+# __WORKLOAD__ - __ENVIRONMENT__: plans and applies this environment. Written by vending from the platform repo's
+# templates/landingzone/. Do not edit here: vending writes it again.
+#
+# Runs when terraform/tfvars/__ENVIRONMENT__/ changes. A change to the shared code in terraform/ runs the workflow for
+# all environments instead, which calls this one for each environment in order. When one pull request or push
+# changes both, this run leaves the work to that one, so no environment runs twice.
+#
+# Plans in the GitHub environment __WORKLOAD__-__ENVIRONMENT__-plan. Applies in __WORKLOAD__-__ENVIRONMENT__-apply,
+# on main, once its reviewers approve.
+name: __WORKLOAD__ - __ENVIRONMENT__
+run-name: "__WORKLOAD__ - __ENVIRONMENT__ - terraform ${{ inputs.tf_action || (github.event_name == 'push' && 'apply' || 'plan') }} - by @${{ github.actor }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      tf_action:
+        description: "Terraform action"
+        required: true
+        type: choice
+        options: [plan, apply]
+        default: plan
+      tf_log_level:
+        description: "Terraform log level"
+        required: true
+        type: choice
+        options: ["OFF", TRACE, DEBUG, INFO, WARN, ERROR]
+        default: "OFF"
+  workflow_call:
+    inputs:
+      tf_action:
+        type: string
+        default: plan
+      tf_log_level:
+        type: string
+        default: "OFF"
+      combined:
+        description: "Called by the workflow for all environments"
+        type: boolean
+        default: false
+  pull_request:
+    branches: [main]
+    paths:
+      - 'terraform/tfvars/__ENVIRONMENT__/**'
+  push:
+    branches: [main]
+    paths:
+      - 'terraform/tfvars/__ENVIRONMENT__/**'
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write
+
+jobs:
+  changes:
+    name: Shared code changed?
+    if: ${{ !inputs.combined && github.event_name != 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      shared: ${{ steps.diff.outputs.shared }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if git diff --name-only "$BASE" "$GITHUB_SHA" | grep -E '^terraform/' | grep -vqE '^terraform/tfvars/'; then
+            echo "shared=true" >> "$GITHUB_OUTPUT"
+            echo "The shared code changed too: the workflow for all environments runs this environment, in order."
+          fi
+
+  plan:
+    name: Plan
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result != 'failure' && needs.changes.outputs.shared != 'true' }}
+    uses: __PLATFORM_REPOSITORY__/.github/workflows/_tf-plan.yml@main
+    with:
+      environment: __WORKLOAD__-__ENVIRONMENT__
+      working_directory: terraform
+      tfvars_directory: tfvars/__ENVIRONMENT__
+      tf_action: ${{ inputs.tf_action || 'plan' }}
+      tf_log_level: ${{ inputs.tf_log_level || 'OFF' }}
+
+  apply:
+    name: Apply
+    needs: plan
+    if: >-
+      github.ref == 'refs/heads/main' && needs.plan.outputs.exitcode == '2'
+      && (github.event_name == 'push' || inputs.tf_action == 'apply')
+    uses: __PLATFORM_REPOSITORY__/.github/workflows/_tf-apply.yml@main
+    with:
+      environment: __WORKLOAD__-__ENVIRONMENT__
+      working_directory: terraform
+      tf_log_level: ${{ inputs.tf_log_level || 'OFF' }}
