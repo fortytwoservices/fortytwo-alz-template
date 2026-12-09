@@ -32,12 +32,12 @@ Read by launchpad, platform and vending. A key added in a later release must be 
   - a spoke network;
   - plan and apply identities;
   - its own state;
-  - its Entra groups, from `access_entra_groups` (below);
+  - its Entra groups, from `rbac_entra_groups` (below);
   - the GitHub environments `<workload>-<env>-plan` and `<workload>-<env>-apply` in the workload's repo.
 
 **`owner`**: a user's UPN. It becomes the `Owner` tag, and the owner of the landing zone's Entra groups.
 
-**`access_entra_groups`**: the landing zone's own Entra groups, made by vending when the landing zone is made.
+**`rbac_entra_groups`**: the landing zone's own Entra groups, made by vending when the landing zone is made.
 - **Each key listed makes one group** named `grp-<prefix>-<workload>-<env>-<key>`. The group gets the built-in role of
   the same name on the landing zone's subscription. A key left out, or commented out, makes no group, and taking a key
   out deletes its group.
@@ -48,7 +48,7 @@ Read by launchpad, platform and vending. A key added in a later release must be 
 
 ```yaml
 owner: app1-lead@fortytwo.example
-access_entra_groups:
+rbac_entra_groups:
   owner:
     - app1-lead@fortytwo.example
   reader:

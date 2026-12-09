@@ -1,6 +1,6 @@
 # One landing zone for each environment file: az-tf-mlz-landingzone, for_each over local.landingzones. It makes:
 # - the subscription, the spoke network and its peering, the plan and apply identities, the state account;
-# - the Entra groups in access_entra_groups: one per key, with that role on the subscription, owned by the landing
+# - the Entra groups in rbac_entra_groups: one per key, with that role on the subscription, owned by the landing
 #   zone's owner (docs/configuration.md);
 # - the landing zone repo (once per workload) with its environments, variables and workflow files
 #   (templates/landingzone/).

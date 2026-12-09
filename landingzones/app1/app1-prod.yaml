@@ -15,7 +15,7 @@ network:
 # the same name on this landing zone's subscription. A key left out, or commented out, makes no group.
 # Keys: owner, contributor, reader. Under each, its members: users (UPN), or groups and service principals
 # (object ID). An empty list makes the group with no members.
-access_entra_groups:
+rbac_entra_groups:
   owner:
     - app1-lead@fortytwo.example
   # contributor:

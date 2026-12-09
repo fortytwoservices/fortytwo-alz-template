@@ -74,7 +74,7 @@ landingzones/
   - their environment variables;
   - the Azure identities for plan and apply, with federated credentials that trust only their own GitHub
     environment;
-  - its own Entra groups, one for each key under `access_entra_groups` (`owner`, `contributor`, `reader`), each with
+  - its own Entra groups, one for each key under `rbac_entra_groups` (`owner`, `contributor`, `reader`), each with
     that role on the landing zone's subscription, the members listed under it, and the landing zone's `owner` as
     the group's owner;
   - the spoke network: VNet, subnets, NSGs and route table, and its peering to the hub.
