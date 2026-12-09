@@ -1,0 +1,14 @@
+# app1 in prod. Schema: docs/configuration.md (draft).
+
+owner: app1-team@fortytwo.example
+cost_center: "4712"
+archetype: corp
+region: norwayeast
+network:
+  size: 24
+  subnets:
+    app: 26
+    data: 27
+access:
+  reader: true
+  owner: true

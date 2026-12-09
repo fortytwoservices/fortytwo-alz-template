@@ -1,0 +1,15 @@
+# app1 in dev. The folder is the workload, and gives one repo: app1. The file name, minus "app1-", is the
+# environment: dev. Schema: docs/configuration.md (draft).
+
+owner: app1-team@fortytwo.example
+cost_center: "4712"
+archetype: corp
+region: norwayeast
+network:
+  size: 24
+  subnets:
+    app: 26
+    data: 27
+access:
+  reader: true
+  owner: true

@@ -1,0 +1,30 @@
+# The customer: read by launchpad, platform and vending (docs/configuration.md). The schema is a draft.
+# In Fortytwo's own repo this is the internal test tenant ("customer zero").
+
+name: Fortytwo test
+prefix: ftt                       # the customer's code in every name
+tenant_id: 00000000-0000-0000-0000-000000000000
+primary_region: norwayeast
+top_management_group: ftt         # made by hand (docs/launchpad-setup.md, step 3)
+
+subscriptions:
+  management: 00000000-0000-0000-0000-000000000001
+  connectivity: 00000000-0000-0000-0000-000000000002
+  identity: 00000000-0000-0000-0000-000000000003
+
+github:
+  organization: fortytwoservices
+  repository: fortytwo-alz-template   # this repo: its workflows sign in to Azure
+  plan: enterprise                # enterprise, or team (no reviewers on environments in private repos)
+  reviewers:                      # who approves each apply (enterprise): at least one team or user, with access to this repo
+    teams: []
+    users: []
+  required_approvals: 1           # approvals a pull request to main needs
+  admins_bypass: false            # repository admins may merge without them
+
+# Optional: the names of what steps 4 and 5 of docs/launchpad-setup.md made, if not rg-<prefix>-launchpad and
+# st<prefix>launchpad in primary_region.
+# launchpad:
+#   resource_group: rg-ftt-launchpad
+#   storage_account: stfttlaunchpad
+#   location: norwayeast

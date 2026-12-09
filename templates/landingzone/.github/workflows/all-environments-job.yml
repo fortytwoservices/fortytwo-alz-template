@@ -1,0 +1,7 @@
+  __ENVIRONMENT__:
+    name: __ENVIRONMENT__
+__NEEDS__    uses: ./.github/workflows/__ENVIRONMENT__.yml
+    with:
+      tf_action: ${{ inputs.tf_action || 'plan' }}
+      tf_log_level: ${{ inputs.tf_log_level || 'OFF' }}
+      combined: true

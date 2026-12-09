@@ -23,4 +23,37 @@ Repository workflows and automation also support dependency updates and code sec
 
 ## Terraform state and local files
 
-The `.gitignore` excludes Terraform state, local Terraform data, and `.tfvars` files because they can contain sensitive or environment-specific values. Keep state in the configured remote backend, and provide local inputs securely rather than committing them.
+The `.gitignore` excludes Terraform state, local Terraform data and plan files. Keep state in the configured remote backend.
+
+`.tfvars` files are checked in: in landing zone repos, `terraform/tfvars/<env>/` holds each environment's settings. They must never hold secrets: put those in GitHub environment secrets or Key Vault.
+
+## Repository layout
+
+```
+.github/workflows/        pipelines: launchpad, platform, vending, sync; reusable _tf-plan and _tf-apply
+.github/config/           configuration for the workflows, checks and tools (release-please, linters)
+config/customer.yaml      the customer: tenant, subscriptions, regions, naming, GitHub organization
+landingzones/<workload>/  one folder per workload (one repo), one <workload>-<env>.yaml per environment
+launchpad/                Terraform root: sets up this repo, and the identities, state and GitHub environments for platform and vending
+platform/                 Terraform root: management groups and policies, management, connectivity, identity
+vending/                  Terraform root: everything that belongs to a landing zone
+templates/landingzone/    what vending writes into each landing zone repo
+docs/                     design, setup, workflows and configuration
+```
+
+## What Fortytwo keeps up to date
+
+- **`.github/workflows/`, `.github/config/` and `launchpad/`** come from Fortytwo's releases. The customer repo's own `sync.yml` pulls
+  each new release and offers it as a pull request. Fortytwo has no access to customer repos. Don't edit these
+  files: the "Fortytwo files" check fails when they differ from the release.
+- **Fortytwo's Terraform modules**, which `platform/` and `vending/` call, are bumped by Dependabot.
+- **Everything else** is the customer's own after the first copy: `config/`, `landingzones/`, `platform/`,
+  `vending/` and `templates/`. Customer-specific resources go in `.tf` files of the customer's own, beside the module
+  calls in `platform/` and `vending/`.
+
+## Documentation
+
+- [docs/design.md](docs/design.md): the design and the decisions behind it
+- [docs/launchpad-setup.md](docs/launchpad-setup.md): setting up a customer, and the launchpad permissions
+- [docs/workflows.md](docs/workflows.md): the pipelines, GitHub environments, variables and secrets
+- [docs/configuration.md](docs/configuration.md): `config/customer.yaml` and the landing zone files

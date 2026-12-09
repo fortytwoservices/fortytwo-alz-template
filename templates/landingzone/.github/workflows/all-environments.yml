@@ -1,0 +1,46 @@
+# __WORKLOAD__ - all environments: runs every environment in order when the shared code changes. Written by vending
+# from the platform repo's templates/landingzone/. Do not edit here: vending writes it again.
+#
+# A change in terraform/ outside terraform/tfvars/ changes every environment, so each one plans, and on main
+# applies, only after the one before it succeeded: __ORDER__.
+name: __WORKLOAD__ - all environments
+run-name: "__WORKLOAD__ - all environments - terraform ${{ inputs.tf_action || (github.event_name == 'push' && 'apply' || 'plan') }} - by @${{ github.actor }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      tf_action:
+        description: "Terraform action"
+        required: true
+        type: choice
+        options: [plan, apply]
+        default: plan
+      tf_log_level:
+        description: "Terraform log level"
+        required: true
+        type: choice
+        options: ["OFF", TRACE, DEBUG, INFO, WARN, ERROR]
+        default: "OFF"
+  pull_request:
+    branches: [main]
+    paths:
+      - 'terraform/**'
+      - '!terraform/tfvars/**'
+  push:
+    branches: [main]
+    paths:
+      - 'terraform/**'
+      - '!terraform/tfvars/**'
+
+# A pull request's newer push cancels its older run; runs on main queue.
+concurrency:
+  group: all-environments-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write
+
+jobs:
+__JOBS__
