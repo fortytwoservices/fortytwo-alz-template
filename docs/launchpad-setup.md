@@ -82,7 +82,9 @@ gh repo create <org>/<repo> --private
 - In the customer's org, create two GitHub Apps and install both on the repo:
   - **the deploy App**, for launchpad and vending, with the permissions in the table above. Vending creates repos, so
     install it on all repositories, or add each new landing zone repo to it;
-  - **the sync App**, on this repo only: Contents, Pull requests and Workflows (write).
+  - **the sync App**, on this repo: Contents, Pull requests and Workflows (write), and Attestations (read). While
+    Fortytwo's repo isn't public, only a repo in Fortytwo's own organization can sync, with the sync App installed on
+    `fortytwo-alz-template` too.
 - Repository variable `GH_APP_CLIENT_ID` and repository secret `GH_APP_PRIVATE_KEY`, from the deploy App. They are
   repository settings, not environment ones, because launchpad and vending both use them.
 - Repository variable `FORTYTWO_SYNC_APP_CLIENT_ID` and repository secret `FORTYTWO_SYNC_APP_PRIVATE_KEY`, from the

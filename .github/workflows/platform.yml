@@ -20,20 +20,21 @@ on:
         type: choice
         options: ["OFF", TRACE, DEBUG, INFO, WARN, ERROR]
         default: "OFF"
-  pull_request:
-    branches: [main]
-    paths:
-      - 'platform/**'
-      - 'config/**'
-      - 'landingzones/**'
-      - '.terraform-version'
-  push:
-    branches: [main]
-    paths:
-      - 'platform/**'
-      - 'config/**'
-      - 'landingzones/**'
-      - '.terraform-version'
+  # Not yet: platform is still being built. Until then it runs only by hand. Restore these triggers when it is ready.
+  # pull_request:
+  #   branches: [main]
+  #   paths:
+  #     - 'platform/**'
+  #     - 'config/**'
+  #     - 'landingzones/**'
+  #     - '.terraform-version'
+  # push:
+  #   branches: [main]
+  #   paths:
+  #     - 'platform/**'
+  #     - 'config/**'
+  #     - 'landingzones/**'
+  #     - '.terraform-version'
 
 # A pull request's newer push cancels its older plan; runs on main queue.
 concurrency:

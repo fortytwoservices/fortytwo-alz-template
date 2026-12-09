@@ -7,9 +7,9 @@ and a combined caller that runs environments in order. Every action is pinned to
 
 | Workflow | Synced | Runs when | Does |
 |---|---|---|---|
-| `launchpad.yml` | yes | `launchpad/**`, `config/**` changes; by hand | Plans the launchpad root, and applies it on `main` |
-| `platform.yml` | yes | `platform/**`, `config/**`, `landingzones/**` | The same for platform, once `LAUNCHPAD_READY` is set |
-| `vending.yml` | yes | `vending/**`, `config/**`, `landingzones/**`, `templates/landingzone/**` | The same for vending, once `LAUNCHPAD_READY` is set |
+| `launchpad.yml` | yes | `launchpad/**`, `config/**` changes; by hand. Only once `GH_APP_CLIENT_ID` is set | Plans the launchpad root, and applies it on `main` |
+| `platform.yml` | yes | by hand only, for now (its triggers are commented out until platform is built) | The same for platform, once `LAUNCHPAD_READY` is set |
+| `vending.yml` | yes | by hand only, for now (as platform) | The same for vending, once `LAUNCHPAD_READY` is set |
 | `_tf-plan.yml` | yes | called | Format, init, validate, and plan with `-detailed-exitcode`. Comments the plan on the pull request and writes it to the run page. On `main`, when an apply is wanted, keeps the plan as a GPG-encrypted artifact |
 | `_tf-apply.yml` | yes | called | Applies exactly that plan file, on `main`, in the apply environment |
 | `sync.yml` | yes | weekdays; by hand | Offers the newest Fortytwo release as a pull request (below) |

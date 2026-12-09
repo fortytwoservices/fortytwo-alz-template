@@ -47,6 +47,8 @@ permissions:
 jobs:
   plan:
     name: Plan
+    # Once the deploy App is set up (docs/launchpad-setup.md, step 2). Fortytwo's source repo has none, so never there.
+    if: vars.GH_APP_CLIENT_ID != ''
     uses: ./.github/workflows/_tf-plan.yml
     with:
       environment: launchpad
