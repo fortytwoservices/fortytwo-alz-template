@@ -28,12 +28,17 @@ Read by launchpad, platform and vending. A key added in a later release must be 
 - **One file per environment.** The environment's name is the file name without `<workload>-`. A file whose name
   doesn't start with its folder's name is refused.
 - **Each file is one landing zone:**
-  - a subscription;
+  - its subscription, named by `subscription_id` (vending never creates one);
   - a spoke network;
   - plan and apply identities;
   - its own state;
   - its Entra groups, from `rbac_entra_groups` (below);
   - the GitHub environments `<workload>-<env>-plan` and `<workload>-<env>-apply` in the workload's repo.
+
+**`subscription_id`**: the landing zone's subscription. The customer makes it under their own billing, and a person
+moves it into `<top>-unused-subscriptions` before the file is merged. Vending then moves it into the management group
+for the landing zone's `archetype`. Vending never creates or cancels a subscription: taking a landing zone away leaves
+its subscription for a person to deal with.
 
 **`owner`**: a user's UPN. It becomes the `Owner` tag, and the owner of the landing zone's Entra groups.
 

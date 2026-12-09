@@ -1,0 +1,558 @@
+#!/usr/bin/env bash
+# Launchpad: prepare a customer for launchpad's first run (docs/launchpad-setup.md). Synced from Fortytwo: do not
+# edit in a customer repo.
+#
+# Run it from the root of the customer's platform repo, signed in with:
+#   az: a Global Administrator, who may create the top management group, and is Owner of the three platform
+#       subscriptions (or has elevated access);
+#   gh: an admin of the repo.
+#
+# It asks for the customer's values, makes what launchpad needs before it can run, and writes config/customer.yaml.
+# Launchpad's first run imports what it makes here (launchpad/imports.tf). What exists already is kept, so it is safe
+# to run again. --dry-run shows what it would do and changes nothing.
+#
+# Needs az, gh, git and openssl. Nothing else.
+
+set -euo pipefail
+
+GRAPH_APP=00000003-0000-0000-c000-000000000000
+ROLE_OWNER=8e3af657-a8ff-443c-a75c-2fe8c4bcb635
+ROLE_READER=acdd72a7-3385-48ef-bd42-f606fba81ae7
+ROLE_BLOB_CONTRIBUTOR=ba92f5b4-2d11-453d-a403-e96b0029c9fe
+ROLE_BLOB_READER=2a2b9908-6ea1-4ae2-8e65-a410df84e7d1
+GUID='^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+PLACEHOLDER='^0{8}-0{4}-0{4}-0{4}-0{8}'
+
+DRY_RUN=false
+
+usage() {
+  sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
+  echo
+  echo "Usage: launchpad/prepare.sh [--dry-run]"
+}
+
+for arg in "$@"; do
+  case $arg in
+    --dry-run) DRY_RUN=true ;;
+    -h | --help) usage; exit 0 ;;
+    *) echo "Unknown argument: $arg" >&2; usage >&2; exit 2 ;;
+  esac
+done
+
+# --- Output and prompts -------------------------------------------------------------------------------------------
+
+bold=$(tput bold 2>/dev/null || true)
+plain=$(tput sgr0 2>/dev/null || true)
+
+step() { printf '\n%s== %s%s\n' "$bold" "$*" "$plain"; }
+ok() { printf '   ok    %s\n' "$*"; }
+note() { printf '   %s\n' "$*"; }
+die() { printf '\n%sStopped:%s %s\n' "$bold" "$plain" "$*" >&2; exit 1; }
+
+# Runs a command that changes something; in a dry run, only says what it would run. $1 is what it does, in words.
+change() {
+  local what=$1
+  shift
+  if $DRY_RUN; then
+    printf '   would %s\n' "$what"
+  else
+    printf '   make  %s\n' "$what"
+    "$@" >/dev/null
+  fi
+}
+
+# Retries a change while Entra ID catches up with a new identity (PrincipalNotFound and the like). $1 is what it does.
+change_retry() {
+  local what=$1 try
+  shift
+  if $DRY_RUN; then
+    printf '   would %s\n' "$what"
+    return
+  fi
+  printf '   make  %s\n' "$what"
+  for try in 1 2 3 4 5 6 7 8 9 10; do
+    if "$@" >/dev/null 2>"$tmp/err"; then return; fi
+    if grep -qiE 'PrincipalNotFound|does not exist in the directory|Request_ResourceNotFound|ResourceNotFound' "$tmp/err"; then
+      sleep 15
+    else
+      cat "$tmp/err" >&2
+      return 1
+    fi
+  done
+  cat "$tmp/err" >&2
+  return 1
+}
+
+# ask VAR "question" "default" "regex" ["hint when the answer doesn't match"]
+ask() {
+  local var=$1 question=$2 default=$3 pattern=$4 hint=${5:-} answer
+  while true; do
+    if [[ -n $default ]]; then
+      read -r -p "   $question [$default]: " answer
+      answer=${answer:-$default}
+    else
+      read -r -p "   $question: " answer
+    fi
+    if [[ $answer =~ $pattern ]]; then
+      printf -v "$var" '%s' "$answer"
+      return
+    fi
+    echo "   ${hint:-Not valid: $answer}"
+  done
+}
+
+confirm() {
+  local answer
+  read -r -p "   $1 [y/N]: " answer
+  [[ $answer =~ ^[Yy] ]]
+}
+
+lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+
+# A value from config/customer.yaml by its path, such as github.reviewers.teams. For prompt defaults only: it reads
+# the plain layout this script writes. Placeholder IDs count as unset.
+yaml_value() {
+  local value
+  [[ -f $config ]] || return 0
+  value=$(awk -v target="$1" '
+    {
+      line = $0
+      sub(/[ \t]+#.*/, "", line)
+      if (line ~ /^[ \t]*(#|$)/ || line !~ /:/) next
+      match(line, /^ */); level = RLENGTH / 2
+      key = substr(line, RLENGTH + 1); sub(/:.*/, "", key)
+      val = line; sub(/^[^:]*:[ \t]*/, "", val)
+      keys[level] = key
+      path = keys[0]; for (i = 1; i <= level; i++) path = path "." keys[i]
+      if (path == target) { print val; exit }
+    }' "$config" | tr -d "\"'")
+  [[ $value =~ $PLACEHOLDER ]] && value=""
+  printf '%s' "$value"
+}
+
+# --- Before anything else -----------------------------------------------------------------------------------------
+
+step "Checking the tools and sign-ins"
+
+for tool in az gh git openssl; do
+  command -v "$tool" >/dev/null || die "$tool is not installed."
+done
+ok "az, gh, git and openssl are installed"
+
+root=$(git rev-parse --show-toplevel 2>/dev/null) || die "Run this from the customer's platform repo (a git checkout)."
+[[ -d $root/config ]] || die "$root has no config/ folder: run this from the root of the customer's platform repo."
+config=$root/config/customer.yaml
+
+az account show --only-show-errors >/dev/null 2>&1 || die "Not signed in to Azure: run az login --tenant <tenant-id>."
+signed_in_tenant=$(az account show --query tenantId -o tsv)
+signed_in_user=$(az account show --query user.name -o tsv)
+ok "Azure: $signed_in_user, tenant $signed_in_tenant"
+
+gh auth status >/dev/null 2>&1 || die "Not signed in to GitHub: run gh auth login."
+gh_user=$(gh api user --jq .login)
+gh_user_id=$(gh api user --jq .id)
+ok "GitHub: $gh_user"
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+if $DRY_RUN; then note "Dry run: nothing is changed."; fi
+
+# --- The customer's values ----------------------------------------------------------------------------------------
+
+step "The customer"
+echo "   Defaults come from config/customer.yaml, where it has them. Press Enter to keep a default."
+
+default_repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null || true)
+default_org=$(yaml_value github.organization); default_org=${default_org:-${default_repo%%/*}}
+default_name=$(yaml_value github.repository); default_name=${default_name:-${default_repo#*/}}
+
+ask name "Customer name (the top management group's display name)" "$(yaml_value name)" '.+'
+ask prefix "Prefix: 2 to 8 lower-case letters and digits, in every name" "$(yaml_value prefix)" \
+  '^[a-z][a-z0-9]{1,7}$' "2 to 8 lower-case letters and digits, starting with a letter."
+ask tenant_id "Tenant ID" "$(yaml_value tenant_id)" "$GUID" "A tenant ID is a GUID."
+[[ $(lower "$tenant_id") == $(lower "$signed_in_tenant") ]] ||
+  die "Signed in to tenant $signed_in_tenant, not $tenant_id: run az login --tenant $tenant_id."
+default_region=$(yaml_value primary_region)
+ask region "Primary region" "${default_region:-norwayeast}" '^[a-z0-9]+$'
+[[ -n $(az account list-locations --query "[?name=='$region'].name" -o tsv) ]] || die "$region is not an Azure region."
+default_top=$(yaml_value top_management_group)
+ask top "Top management group ID" "${default_top:-$prefix}" '^[A-Za-z0-9._()-]{1,90}$'
+ask parent "Its parent: an existing management group ID, or Enter for the tenant root" "" '^[A-Za-z0-9._()-]{0,90}$'
+
+for role in management connectivity identity; do
+  ask "sub_$role" "Subscription ID: $role" "$(yaml_value "subscriptions.$role")" "$GUID" "A subscription ID is a GUID."
+  id_var="sub_$role"
+  az account show --subscription "${!id_var}" --only-show-errors >/dev/null 2>&1 ||
+    die "You can't see subscription ${!id_var} ($role): you need Owner on it."
+done
+[[ $sub_management != "$sub_connectivity" && $sub_management != "$sub_identity" && $sub_connectivity != "$sub_identity" ]] ||
+  die "Management, connectivity and identity must be three different subscriptions."
+
+step "GitHub"
+ask gh_org "Organization" "$default_org" '^[A-Za-z0-9-]+$'
+ask gh_repo "This repo's name" "$default_name" '^[A-Za-z0-9._-]+$'
+repo=$gh_org/$gh_repo
+gh api "repos/$repo" --jq .permissions.admin 2>/dev/null | grep -q true || die "$gh_user is not an admin of $repo."
+default_plan=$(yaml_value github.plan)
+ask gh_plan "GitHub plan: enterprise or team" "${default_plan:-enterprise}" '^(enterprise|team)$'
+reviewer_teams=""
+reviewer_users=""
+if [[ $gh_plan == enterprise ]]; then
+  echo "   Who approves each apply: teams (slugs) and users (logins), comma-separated. At least one."
+  default_users=$(yaml_value github.reviewers.users | tr -d '[] ')
+  ask reviewer_teams "Reviewer teams" "$(yaml_value github.reviewers.teams | tr -d '[] ')" '^[A-Za-z0-9_,.-]*$'
+  ask reviewer_users "Reviewer users" "${default_users:-$gh_user}" '^[A-Za-z0-9_,-]*$'
+  [[ -n $reviewer_teams || -n $reviewer_users ]] || die "On GitHub Enterprise every apply needs a reviewer."
+fi
+
+echo "   The two GitHub Apps, made in the browser (docs/launchpad-setup.md, step 2). Enter skips a key that is set already."
+ask deploy_app_id "Deploy App: client ID" "$(gh variable get GH_APP_CLIENT_ID -R "$repo" 2>/dev/null || true)" '^Iv[0-9A-Za-z.]+$' \
+  "A GitHub App client ID starts with Iv."
+ask deploy_app_key "Deploy App: private key file (.pem)" "" '.*'
+ask sync_app_id "Sync App: client ID" "$(gh variable get FORTYTWO_SYNC_APP_CLIENT_ID -R "$repo" 2>/dev/null || true)" '^Iv[0-9A-Za-z.]+$' \
+  "A GitHub App client ID starts with Iv."
+ask sync_app_key "Sync App: private key file (.pem)" "" '.*'
+for key in "$deploy_app_key" "$sync_app_key"; do
+  [[ -z $key || -f ${key/#\~/$HOME} ]] || die "No file $key."
+done
+deploy_app_key=${deploy_app_key/#\~/$HOME}
+sync_app_key=${sync_app_key/#\~/$HOME}
+gh secret list -R "$repo" --json name --jq '.[].name' >"$tmp/secrets"
+[[ -n $deploy_app_key ]] || grep -qx GH_APP_PRIVATE_KEY "$tmp/secrets" || die "The deploy App's private key is not set yet: give its file."
+[[ -n $sync_app_key ]] || grep -qx FORTYTWO_SYNC_APP_PRIVATE_KEY "$tmp/secrets" || die "The sync App's private key is not set yet: give its file."
+
+# Launchpad's names (launchpad/locals.tf). The state account's name must be free in all of Azure.
+rg=rg-$prefix-launchpad
+step "Launchpad's state account"
+while true; do
+  default_st=$(yaml_value launchpad.storage_account)
+  ask st "State account name: 3 to 24 lower-case letters and digits" "${default_st:-st${prefix}launchpad}" '^[a-z0-9]{3,24}$'
+  if az storage account show -n "$st" -g "$rg" --subscription "$sub_management" --only-show-errors >/dev/null 2>&1; then
+    ok "$st exists in $rg"
+    break
+  fi
+  [[ $(az storage account check-name -n "$st" --query nameAvailable -o tsv) == true ]] && break
+  echo "   $st is taken in Azure: choose another."
+done
+
+mg_id=/providers/Microsoft.Management/managementGroups/$top
+rg_id=/subscriptions/$(lower "$sub_management")/resourceGroups/$rg
+st_id=$rg_id/providers/Microsoft.Storage/storageAccounts/$st
+container_id=$st_id/blobServices/default/containers/launchpad
+identities="launchpad-plan launchpad-apply vending-plan vending-apply"
+
+step "Ready"
+cat <<EOF
+   Customer          $name ($prefix), tenant $tenant_id, $region
+   Management group  $top, under ${parent:-the tenant root}, holding the three platform subscriptions
+   Launchpad         $rg and $st in management ($sub_management)
+   Identities        id-$prefix-launchpad-plan, -launchpad-apply, -vending-plan, -vending-apply
+   GitHub            $repo: environments launchpad-plan and launchpad-apply, the Apps' variables and secrets
+EOF
+$DRY_RUN || confirm "Go ahead?" || die "Nothing was changed."
+
+# --- 1. The top management group ----------------------------------------------------------------------------------
+
+step "1. The top management group"
+
+if az account management-group show --name "$top" --only-show-errors >/dev/null 2>&1; then
+  ok "$top exists"
+else
+  args=(--name "$top" --display-name "$name")
+  [[ -n $parent ]] && args+=(--parent "$parent")
+  change "management group $top" az account management-group create "${args[@]}" --only-show-errors ||
+    die "Could not create $top. Creating a management group may need rights at the tenant root: as a Global Administrator, turn on access management for Azure resources (Entra ID, Properties), sign in again, and run this again."
+fi
+
+# Subscriptions anywhere below the top group are in place: platform moves them on into its own groups.
+az rest --method get --only-show-errors \
+  --url "https://management.azure.com$mg_id/descendants?api-version=2023-04-01" \
+  --query "value[?type=='Microsoft.Management/managementGroups/subscriptions'].name" -o tsv 2>/dev/null |
+  tr '[:upper:]' '[:lower:]' >"$tmp/below" || true
+for role in management connectivity identity; do
+  id_var="sub_$role"
+  sub=$(lower "${!id_var}")
+  if grep -qx "$sub" "$tmp/below"; then
+    ok "$role subscription is below $top"
+  else
+    change "move the $role subscription into $top" \
+      az account management-group subscription add --name "$top" --subscription "$sub" --only-show-errors
+  fi
+done
+
+# --- 2. Launchpad's resource group and state account --------------------------------------------------------------
+
+step "2. Launchpad's resource group and state account"
+
+for provider in Microsoft.ManagedIdentity Microsoft.Storage; do
+  state=$(az provider show -n "$provider" --subscription "$sub_management" --query registrationState -o tsv 2>/dev/null || true)
+  if [[ $state == Registered ]]; then
+    ok "$provider is registered"
+  else
+    change "register $provider in management" az provider register -n "$provider" --subscription "$sub_management" --wait
+  fi
+done
+
+tags=(ManagedBy=fortytwo-alz Component=launchpad)
+
+if az group show -n "$rg" --subscription "$sub_management" --only-show-errors >/dev/null 2>&1; then
+  ok "$rg exists"
+else
+  change "resource group $rg" az group create -n "$rg" -l "$region" --subscription "$sub_management" --tags "${tags[@]}"
+fi
+
+# Entra ID only: no account keys, no public blobs. The same settings as launchpad/state.tf.
+if az storage account show -n "$st" -g "$rg" --subscription "$sub_management" --only-show-errors >/dev/null 2>&1; then
+  ok "$st exists"
+else
+  change "state account $st" az storage account create -n "$st" -g "$rg" -l "$region" --subscription "$sub_management" \
+    --kind StorageV2 --sku Standard_ZRS --https-only true --min-tls-version TLS1_2 \
+    --allow-shared-key-access false --allow-blob-public-access false --allow-cross-tenant-replication false \
+    --tags "${tags[@]}" --only-show-errors
+fi
+change "versions and 30 days of soft delete on $st" az storage account blob-service-properties update \
+  --account-name "$st" -g "$rg" --subscription "$sub_management" \
+  --enable-versioning true --enable-delete-retention true --delete-retention-days 30 \
+  --enable-container-delete-retention true --container-delete-retention-days 30 --only-show-errors
+
+# Through Azure Resource Manager, so this needs no blob data rights.
+if az storage container-rm show --storage-account "$st" -g "$rg" --subscription "$sub_management" -n launchpad --only-show-errors >/dev/null 2>&1; then
+  ok "container launchpad exists"
+else
+  change "container launchpad" az storage container-rm create --storage-account "$st" -g "$rg" \
+    --subscription "$sub_management" -n launchpad --public-access off --only-show-errors
+fi
+
+# --- 3. The identities --------------------------------------------------------------------------------------------
+
+step "3. The identities"
+
+for key in $identities; do
+  if az identity show -n "id-$prefix-$key" -g "$rg" --subscription "$sub_management" --only-show-errors >/dev/null 2>&1; then
+    ok "id-$prefix-$key exists"
+  else
+    change "identity id-$prefix-$key" az identity create -n "id-$prefix-$key" -g "$rg" -l "$region" \
+      --subscription "$sub_management" --tags "${tags[@]}" --only-show-errors
+  fi
+done
+
+principal() { az identity show -n "id-$prefix-$1" -g "$rg" --subscription "$sub_management" --query "$2" -o tsv 2>/dev/null || true; }
+
+# GitHub's immutable subject for this repo. launchpad/locals.tf builds the same.
+subject_prefix=$(gh api "repos/$repo/actions/oidc/customization/sub" --jq .sub_claim_prefix)
+[[ $subject_prefix == *@* ]] ||
+  die "$repo issues subjects as $subject_prefix: turn on immutable subjects for the repo or organization, and run this again."
+for key in launchpad-plan launchpad-apply; do
+  subject=$subject_prefix:environment:$key
+  current=$(az identity federated-credential show -n "github-$key" --identity-name "id-$prefix-$key" -g "$rg" \
+    --subscription "$sub_management" --query subject -o tsv 2>/dev/null || true)
+  if [[ $current == "$subject" ]]; then
+    ok "id-$prefix-$key trusts $key"
+  else
+    verb=create
+    [[ -n $current ]] && verb=update
+    change "credential github-$key: $subject" az identity federated-credential "$verb" -n "github-$key" \
+      --identity-name "id-$prefix-$key" -g "$rg" --subscription "$sub_management" \
+      --issuer https://token.actions.githubusercontent.com --audiences api://AzureADTokenExchange --subject "$subject"
+  fi
+done
+note "The vending identities get their credentials from launchpad."
+
+# --- 4. Launchpad's roles -----------------------------------------------------------------------------------------
+
+step "4. Launchpad's roles"
+
+# assign <identity> <role ID> <scope> <description>
+assign() {
+  local pid
+  pid=$(principal "$1" principalId)
+  if [[ -z $pid ]]; then
+    printf '   would give id-%s %s\n' "$1" "$4"
+    return
+  fi
+  if az rest --method get --only-show-errors \
+    --url "https://management.azure.com$3/providers/Microsoft.Authorization/roleAssignments?api-version=2022-04-01&\$filter=principalId%20eq%20'$pid'" \
+    --query "value[].[properties.scope, properties.roleDefinitionId]" -o tsv 2>/dev/null |
+    tr '[:upper:]' '[:lower:]' | awk -v s="$(lower "$3")" -v r="$2" '$1 == s && index($2, r) { found = 1 } END { exit !found }'; then
+    ok "id-$1 has $4"
+  else
+    change_retry "id-$1: $4" az role assignment create --assignee-object-id "$pid" \
+      --assignee-principal-type ServicePrincipal --role "$2" --scope "$3" --only-show-errors
+  fi
+}
+
+assign launchpad-apply "$ROLE_OWNER" "$mg_id" "Owner on $top"
+assign launchpad-apply "$ROLE_BLOB_CONTRIBUTOR" "$container_id" "Storage Blob Data Contributor on its state container"
+assign launchpad-plan "$ROLE_READER" "$mg_id" "Reader on $top"
+assign launchpad-plan "$ROLE_BLOB_READER" "$container_id" "Storage Blob Data Reader on its state container"
+
+# --- 5. Vending's Graph permissions -------------------------------------------------------------------------------
+
+step "5. Vending's Graph permissions"
+
+graph_sp=$(az ad sp show --id "$GRAPH_APP" --query id -o tsv)
+
+# grant <identity> <Graph permission>
+grant() {
+  local pid role_id
+  pid=$(principal "$1" principalId)
+  role_id=$(az ad sp show --id "$GRAPH_APP" --query "appRoles[?value=='$2'].id | [0]" -o tsv)
+  if [[ -z $pid ]]; then
+    printf '   would give id-%s %s\n' "$1" "$2"
+    return
+  fi
+  if [[ $(az rest --method get --only-show-errors \
+    --url "https://graph.microsoft.com/v1.0/servicePrincipals/$pid/appRoleAssignments" \
+    --query "length(value[?appRoleId=='$role_id'])" -o tsv 2>/dev/null || echo 0) != 0 ]]; then
+    ok "id-$1 has $2"
+  else
+    change_retry "id-$1: $2" az rest --method post --only-show-errors \
+      --url "https://graph.microsoft.com/v1.0/servicePrincipals/$pid/appRoleAssignments" \
+      --headers Content-Type=application/json \
+      --body "{\"principalId\":\"$pid\",\"resourceId\":\"$graph_sp\",\"appRoleId\":\"$role_id\"}" ||
+      die "Could not grant $2: this needs a Privileged Role Administrator or Global Administrator."
+  fi
+}
+
+grant vending-apply Group.Create
+grant vending-apply User.ReadBasic.All
+grant vending-plan Group.Read.All
+grant vending-plan User.ReadBasic.All
+
+# --- 6. GitHub ----------------------------------------------------------------------------------------------------
+
+step "6. GitHub: $repo"
+
+change "variable GH_APP_CLIENT_ID" gh variable set GH_APP_CLIENT_ID -R "$repo" -b "$deploy_app_id"
+change "variable FORTYTWO_SYNC_APP_CLIENT_ID" gh variable set FORTYTWO_SYNC_APP_CLIENT_ID -R "$repo" -b "$sync_app_id"
+if [[ -n $deploy_app_key ]]; then
+  change "secret GH_APP_PRIVATE_KEY" gh secret set GH_APP_PRIVATE_KEY -R "$repo" <"$deploy_app_key"
+fi
+if [[ -n $sync_app_key ]]; then
+  change "secret FORTYTWO_SYNC_APP_PRIVATE_KEY" gh secret set FORTYTWO_SYNC_APP_PRIVATE_KEY -R "$repo" <"$sync_app_key"
+fi
+
+# Made once. Launchpad takes them over and sets their reviewers from customer.yaml, so an existing one is left alone.
+if gh api "repos/$repo/environments/launchpad-plan" >/dev/null 2>&1; then
+  ok "environment launchpad-plan exists"
+else
+  change "environment launchpad-plan (any branch)" gh api -X PUT "repos/$repo/environments/launchpad-plan"
+fi
+if gh api "repos/$repo/environments/launchpad-apply" >/dev/null 2>&1; then
+  ok "environment launchpad-apply exists"
+else
+  reviewers=""
+  [[ $gh_plan == enterprise ]] && reviewers=",\"reviewers\":[{\"type\":\"User\",\"id\":$gh_user_id}]"
+  printf '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}%s}' "$reviewers" >"$tmp/env.json"
+  change "environment launchpad-apply (main only, $gh_user approves until launchpad sets the reviewers)" \
+    gh api -X PUT "repos/$repo/environments/launchpad-apply" --input "$tmp/env.json"
+fi
+if [[ $(gh api "repos/$repo/environments/launchpad-apply/deployment-branch-policies" \
+  --jq '[.branch_policies[] | select(.name == "main")] | length' 2>/dev/null || echo 0) != 0 ]]; then
+  ok "launchpad-apply accepts main only"
+else
+  change "launchpad-apply: main only" gh api -X POST "repos/$repo/environments/launchpad-apply/deployment-branch-policies" \
+    -f name=main -f type=branch
+fi
+
+# The variables the workflows read (docs/workflows.md). Launchpad imports and keeps them.
+for kind in plan apply; do
+  env=launchpad-$kind
+  client_id=$(principal "launchpad-$kind" clientId)
+  for pair in \
+    "AZURE_TENANT_ID=$tenant_id" \
+    "AZURE_SUBSCRIPTION_ID=$sub_management" \
+    "AZURE_CLIENT_ID=${client_id:-<id-$prefix-launchpad-$kind>}" \
+    "TFSTATE_RESOURCE_GROUP=$rg" \
+    "TFSTATE_STORAGE_ACCOUNT=$st" \
+    "TFSTATE_CONTAINER=launchpad" \
+    "TFSTATE_KEY=launchpad.tfstate"; do
+    change "$env: ${pair%%=*}" gh variable set "${pair%%=*}" -R "$repo" -e "$env" -b "${pair#*=}"
+  done
+done
+
+# The key that encrypts the plan handed to the apply: the same on both environments.
+have=0
+for env in launchpad-plan launchpad-apply; do
+  gh secret list -R "$repo" -e "$env" --json name --jq '.[].name' 2>/dev/null | grep -qx TFPLAN_PASSPHRASE && have=$((have + 1))
+done
+if [[ $have == 2 ]]; then
+  ok "TFPLAN_PASSPHRASE is set on both"
+else
+  passphrase=$(openssl rand -base64 32)
+  for env in launchpad-plan launchpad-apply; do
+    change "$env: secret TFPLAN_PASSPHRASE" gh secret set TFPLAN_PASSPHRASE -R "$repo" -e "$env" -b "$passphrase"
+  done
+fi
+
+# --- 7. config/customer.yaml --------------------------------------------------------------------------------------
+
+step "7. config/customer.yaml"
+
+list() { # "a,b" -> [a, b]
+  local items
+  items=$(printf '%s' "$1" | sed 's/,/, /g')
+  printf '[%s]' "$items"
+}
+
+reviewers_yaml=""
+if [[ $gh_plan == enterprise ]]; then
+  reviewers_yaml="  reviewers:                      # who approves each apply: teams (slugs) and users (logins)
+    teams: $(list "$reviewer_teams")
+    users: $(list "$reviewer_users")
+"
+fi
+launchpad_yaml=""
+if [[ $st != "st${prefix}launchpad" ]]; then
+  launchpad_yaml="
+# What launchpad/prepare.sh made, where its name differs from rg-<prefix>-launchpad and st<prefix>launchpad.
+launchpad:
+  storage_account: $st"
+fi
+
+cat >"$tmp/customer.yaml" <<EOF
+# The customer: read by launchpad, platform and vending (docs/configuration.md). Written by launchpad/prepare.sh;
+# yours to change from here on.
+
+name: $name
+prefix: $prefix                       # the customer's code in every name
+tenant_id: $tenant_id
+primary_region: $region
+top_management_group: $top         # made by launchpad/prepare.sh
+
+subscriptions:
+  management: $(lower "$sub_management")
+  connectivity: $(lower "$sub_connectivity")
+  identity: $(lower "$sub_identity")
+
+github:
+  organization: $gh_org
+  repository: $gh_repo
+  plan: $gh_plan                # enterprise, or team (no reviewers on environments in private repos)
+${reviewers_yaml}  required_approvals: 1           # approvals a pull request to main needs
+  admins_bypass: false            # repository admins may merge without them${launchpad_yaml}
+EOF
+
+if $DRY_RUN; then
+  note "would write $config:"
+  sed 's/^/     /' "$tmp/customer.yaml"
+elif [[ -f $config ]] && cmp -s "$tmp/customer.yaml" "$config"; then
+  ok "$config is up to date"
+else
+  if [[ -f $config ]]; then
+    diff -u "$config" "$tmp/customer.yaml" | sed 's/^/     /' || true
+    confirm "Write these changes to config/customer.yaml?" || die "config/customer.yaml was not changed. Everything else is done."
+  fi
+  cp "$tmp/customer.yaml" "$config"
+  ok "wrote $config"
+fi
+
+step "Done"
+cat <<EOF
+   Next:
+   1. Check that both GitHub Apps are installed on $repo (and, while Fortytwo's repo is internal, the sync App on
+      fortytwo-alz-template too).
+   2. Commit config/customer.yaml and push it to main. That starts launchpad's first run: its plan imports what this
+      script made, and its apply waits for a reviewer in launchpad-apply.
+EOF

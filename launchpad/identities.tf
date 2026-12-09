@@ -1,6 +1,6 @@
-# The pipeline identities: plan and apply for launchpad and vending (made by hand, imported) and platform. Each trusts
-# exactly one GitHub environment of this repo, of the same name: the plan identity <root>-plan, which any branch may
-# use, and the apply identity <root>-apply, which only main may use, after review.
+# The pipeline identities: plan and apply for launchpad and vending (made by prepare.sh, imported) and platform. Each
+# trusts exactly one GitHub environment of this repo, of the same name: the plan identity <root>-plan, which any branch
+# may use, and the apply identity <root>-apply, which only main may use, after review.
 
 resource "azapi_resource" "identity" {
   for_each = local.environments
@@ -12,8 +12,8 @@ resource "azapi_resource" "identity" {
   tags                   = local.tags
   response_export_values = ["properties.principalId", "properties.clientId"]
 
-  # A new identity is a new principal: its role assignments, and the Graph and billing roles granted by hand to
-  # vending-apply (docs/launchpad-setup.md), would be lost.
+  # A new identity is a new principal: its role assignments, and the Graph permissions launchpad/prepare.sh granted the
+  # vending identities, would be lost.
   lifecycle {
     prevent_destroy = true
   }

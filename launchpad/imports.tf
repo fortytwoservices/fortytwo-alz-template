@@ -1,11 +1,11 @@
-# What a person made before the first run (docs/launchpad-setup.md, steps 2, 4, 5 and 7), taken over on the first
-# apply. After that these blocks do nothing.
+# What launchpad/prepare.sh made before the first run, taken over on the first apply. After that these blocks do
+# nothing.
 #
-# The vending identities are made by hand too (step 5), so that their Graph and billing roles are granted by a person
-# (step 6) and launchpad needs no rights in Entra. Launchpad adds their federated credentials and Azure roles.
+# The vending identities are made there too, so that a person grants their Graph permissions and launchpad needs no
+# rights in Entra. Launchpad adds their federated credentials and Azure roles.
 #
-# Not imported, and never managed here: launchpad's own role assignments, the vending identities' Graph and billing
-# roles (step 6), launchpad-apply's branch rule and launchpad's TFPLAN_PASSPHRASE (step 2).
+# Not imported, and never managed here: the top management group, launchpad's own role assignments, the vending
+# identities' Graph permissions, launchpad-apply's branch rule and launchpad's TFPLAN_PASSPHRASE.
 
 import {
   to = azapi_resource.resource_group
