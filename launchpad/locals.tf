@@ -2,7 +2,7 @@ locals {
   # The customer: tenant, subscriptions, regions, naming, GitHub organization (docs/configuration.md).
   customer = yamldecode(file("${path.root}/../config/customer.yaml"))
   github   = local.customer.github
-  prefix   = local.customer.prefix
+  prefix   = tostring(local.customer.prefix)
   region   = local.customer.primary_region
 
   # This repo, the platform repo. Its workflows sign in to Azure as the identities below.
@@ -81,8 +81,8 @@ resource "terraform_data" "customer" {
 
   lifecycle {
     precondition {
-      condition     = can(regex("^[a-z][a-z0-9]{1,7}$", local.prefix))
-      error_message = "customer.yaml: prefix must be 2 to 8 lower-case letters and digits, starting with a letter."
+      condition     = can(regex("^[a-z0-9]{2,8}$", local.prefix))
+      error_message = "customer.yaml: prefix must be 2 to 8 lower-case letters and digits."
     }
     precondition {
       condition = alltrue([

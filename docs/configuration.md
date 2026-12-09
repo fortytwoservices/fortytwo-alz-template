@@ -10,7 +10,7 @@ Read by launchpad, platform and vending. A key added in a later release must be 
 | Key | Required | Meaning |
 |---|---|---|
 | `name` | yes | The customer's name |
-| `prefix` | yes | 2 to 8 lower-case letters and digits: the customer's code in every name |
+| `prefix` | yes | 2 to 8 lower-case letters and digits: the customer's code in every name. Quote it if it is all digits (`"42"`), or YAML reads a number |
 | `tenant_id` | yes | The Entra tenant |
 | `primary_region` | yes | Where launchpad's and the platform's shared resources go |
 | `top_management_group` | yes | The group made by hand (setup, step 3). Everything is built below it |

@@ -170,7 +170,7 @@ default_name=$(yaml_value github.repository); default_name=${default_name:-${def
 
 ask name "Customer name (the top management group's display name)" "$(yaml_value name)" '.+'
 ask prefix "Prefix: 2 to 8 lower-case letters and digits, in every name" "$(yaml_value prefix)" \
-  '^[a-z][a-z0-9]{1,7}$' "2 to 8 lower-case letters and digits, starting with a letter."
+  '^[a-z0-9]{2,8}$' "2 to 8 lower-case letters and digits."
 ask tenant_id "Tenant ID" "$(yaml_value tenant_id)" "$GUID" "A tenant ID is a GUID."
 [[ $(lower "$tenant_id") == $(lower "$signed_in_tenant") ]] ||
   die "Signed in to tenant $signed_in_tenant, not $tenant_id: run az login --tenant $tenant_id."
@@ -541,10 +541,10 @@ cat >"$tmp/customer.yaml" <<EOF
 # yours to change from here on.
 
 name: $name
-prefix: $prefix                       # the customer's code in every name
+prefix: $(printf '%-26s' "\"$prefix\"")# the customer's code in every name (quoted: 42 is a number to YAML)
 tenant_id: $tenant_id
 primary_region: $region
-top_management_group: $top         # made by launchpad/prepare.sh
+top_management_group: $(printf '%-12s' "\"$top\"")# made by launchpad/prepare.sh
 
 subscriptions:
   management: $(lower "$sub_management")
