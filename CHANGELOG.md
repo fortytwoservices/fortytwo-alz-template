@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.1](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.4.0...v0.4.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **workflows:** the deploy App reads environments with Actions (read) ([0bab82c](https://github.com/fortytwoservices/fortytwo-alz-template/commit/0bab82c12f4894d33155e777c5f438004b9163bb))
+* **workflows:** the deploy App reads environments with Actions (read) ([ef9a3cd](https://github.com/fortytwoservices/fortytwo-alz-template/commit/ef9a3cd6199a47f5891804f2984f1c49be9d07e0))
+
 ## [0.4.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.3.1...v0.4.0) (2026-12-09)
 
 
