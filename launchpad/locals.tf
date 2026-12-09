@@ -1,0 +1,100 @@
+locals {
+  # The customer: tenant, subscriptions, regions, naming, GitHub organization (docs/configuration.md).
+  customer = yamldecode(file("${path.root}/../config/customer.yaml"))
+  github   = local.customer.github
+  prefix   = local.customer.prefix
+  region   = local.customer.primary_region
+
+  # This repo, the platform repo. Its workflows sign in to Azure as the identities below.
+  organization = local.github.organization
+  repository   = local.github.repository
+
+  # GitHub Team allows no reviewers on an environment in a private repo: there the pull request's approval is the review.
+  team               = try(local.github.plan, "enterprise") == "team"
+  reviewer_teams     = toset(try(local.github.reviewers.teams, []))
+  reviewer_users     = toset(try(local.github.reviewers.users, []))
+  required_approvals = try(local.github.required_approvals, 1)
+  admins_bypass      = try(local.github.admins_bypass, false)
+
+  tenant_id     = local.customer.tenant_id
+  subscriptions = { for name, id in local.customer.subscriptions : name => "/subscriptions/${lower(id)}" }
+  management    = local.subscriptions.management
+  connectivity  = local.subscriptions.connectivity
+  top_group     = "/providers/Microsoft.Management/managementGroups/${local.customer.top_management_group}"
+  tags          = { ManagedBy = "fortytwo-alz", Component = "launchpad" }
+
+  # What a person made before the first run (docs/launchpad-setup.md, steps 4 and 5), in the management subscription.
+  # launchpad: in customer.yaml overrides the names, for a customer whose own naming they follow.
+  launchpad = {
+    resource_group  = try(local.customer.launchpad.resource_group, "rg-${local.prefix}-launchpad")
+    storage_account = try(local.customer.launchpad.storage_account, "st${local.prefix}launchpad")
+    location        = try(local.customer.launchpad.location, local.region)
+  }
+  resource_group_id = "${local.management}/resourceGroups/${local.launchpad.resource_group}"
+  storage_id        = "${local.resource_group_id}/providers/Microsoft.Storage/storageAccounts/${local.launchpad.storage_account}"
+
+  # Three roots, each with a plan identity (read only, any branch) and an apply identity (main, after review), and a
+  # GitHub environment for each, of the same name: launchpad-plan, launchpad-apply, platform-plan and so on.
+  roots = toset(["launchpad", "platform", "vending"])
+  environments = {
+    for pair in setproduct(local.roots, ["plan", "apply"]) : "${pair[0]}-${pair[1]}" => { root = pair[0], kind = pair[1] }
+  }
+  identity_names = { for key, _ in local.environments : key => "id-${local.prefix}-${key}" }
+
+  # GitHub's immutable subject, repo:<organization>@<id>/<repository>@<id>, which a renamed or recreated repo doesn't
+  # inherit. gh api repos/<organization>/<repository>/actions/oidc/customization/sub prints the prefix GitHub issues.
+  subject_prefix = "repo:${local.organization}@${data.github_organization.this.id}/${local.repository}@${data.github_repository.this.repo_id}"
+
+  # What each environment's workflows read (docs/workflows.md). Each root has its own container in launchpad's account.
+  variable_names = ["AZURE_TENANT_ID", "AZURE_SUBSCRIPTION_ID", "AZURE_CLIENT_ID", "TFSTATE_RESOURCE_GROUP", "TFSTATE_STORAGE_ACCOUNT", "TFSTATE_CONTAINER", "TFSTATE_KEY"]
+  environment_variables = merge([
+    for key, environment in local.environments : {
+      for name, value in {
+        AZURE_TENANT_ID         = local.tenant_id
+        AZURE_SUBSCRIPTION_ID   = trimprefix(local.management, "/subscriptions/")
+        AZURE_CLIENT_ID         = azapi_resource.identity[key].output.properties.clientId
+        TFSTATE_RESOURCE_GROUP  = local.launchpad.resource_group
+        TFSTATE_STORAGE_ACCOUNT = local.launchpad.storage_account
+        TFSTATE_CONTAINER       = environment.root
+        TFSTATE_KEY             = "${environment.root}.tfstate"
+      } : "${key}/${name}" => { environment = key, name = name, value = value }
+    }
+  ]...)
+}
+
+data "github_organization" "this" {
+  name         = local.organization
+  summary_only = true # its ID only
+}
+
+data "github_repository" "this" {
+  full_name = "${local.organization}/${local.repository}"
+}
+
+# Settings checked before anything is planned.
+resource "terraform_data" "customer" {
+  input = local.prefix
+
+  lifecycle {
+    precondition {
+      condition     = can(regex("^[a-z][a-z0-9]{1,7}$", local.prefix))
+      error_message = "customer.yaml: prefix must be 2 to 8 lower-case letters and digits, starting with a letter."
+    }
+    precondition {
+      condition     = alltrue([for name in ["management", "connectivity", "identity"] : can(regex("^[0-9a-fA-F-]{36}$", local.customer.subscriptions[name]))])
+      error_message = "customer.yaml: subscriptions needs the IDs of management, connectivity and identity."
+    }
+    precondition {
+      condition     = can(regex("^[0-9a-fA-F-]{36}$", local.tenant_id))
+      error_message = "customer.yaml: tenant_id must be the tenant's ID."
+    }
+    precondition {
+      condition     = try(local.repository != "", false)
+      error_message = "customer.yaml: github.repository must name this repo."
+    }
+    precondition {
+      condition     = local.team || length(local.reviewer_teams) + length(local.reviewer_users) > 0
+      error_message = "customer.yaml: github.reviewers is empty. On GitHub Enterprise every apply needs someone to approve it."
+    }
+  }
+}
