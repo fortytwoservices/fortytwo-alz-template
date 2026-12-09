@@ -34,7 +34,8 @@ The permissions below follow from this scope (draft assumptions, to confirm).
   identities, each trusting its own GitHub environment. The vending identities themselves are made by `prepare.sh`
   and imported;
 - the role assignments those identities need (the list at the end);
-- a state container each for platform and vending, in launchpad's state account.
+- a state container each for platform and vending, in launchpad's state account, each with an empty state to start
+  from (see "Empty states" below).
 
 **Imported on the first run** (`launchpad/imports.tf`): what `prepare.sh` made, except the top management group,
 launchpad's own role assignments, the vending identities' Graph permissions, launchpad-apply's branch rule and
@@ -52,7 +53,7 @@ launchpad's `TFPLAN_PASSPHRASE`. Launchpad never manages those.
 | Identity | Where | Permission | Why |
 |---|---|---|---|
 | `id-<prefix>-launchpad-apply` | Top management group `<top>` | Owner | Creates the resource groups, identities and state containers in the platform subscriptions. Assigns roles, including Owner, to the platform and vending identities anywhere below the top group. |
-| | Its state container, `launchpad` | Storage Blob Data Contributor | Reads and writes its own state. Owner doesn't include blob data access. |
+| | The state account | Storage Blob Data Contributor | Reads and writes its own state, and writes platform's and vending's first, empty states. Owner doesn't include blob data access. |
 | | GitHub, through the customer's deploy App | Repository: Administration (write), Environments (write), Variables (write), Secrets (write), Metadata (read). Organization: Members (read) | Sets up this repo: the environments with their branch rules, reviewers, variables and secrets; the rulesets; Actions access; `LAUNCHPAD_READY`. Reads teams in order to name reviewers. |
 | | Microsoft Graph | None | Managed identities are Azure resources, not app registrations. |
 | `id-<prefix>-launchpad-plan` | Top management group `<top>` | Reader | Plans against everything launchpad manages. |
@@ -135,7 +136,7 @@ the GitHub repo and reviewers, and the three Apps' client IDs and key files. The
 | | What it makes | Rights it uses |
 |---|---|---|
 | 1 | The top management group, and the platform subscriptions moved into it | Creating a group under the tenant root; Owner on the subscriptions |
-| 2 | Launchpad's resource group, state account (Entra ID only, versions, 30 days of soft delete) and its `launchpad` container | Owner on management |
+| 2 | Launchpad's resource group, state account (Entra ID only, versions, 30 days of soft delete), its `launchpad` container and an empty `launchpad.tfstate` in it | Owner on management. For the empty state, the script gives you Storage Blob Data Contributor on the container, and removes it again |
 | 3 | The identities `id-<prefix>-launchpad-plan`, `-launchpad-apply`, `-vending-plan` and `-vending-apply`, and launchpad's federated credentials, on GitHub's immutable subject | The same |
 | 4 | Launchpad's roles (the permissions table above) | Owner on the top group |
 | 5 | Vending's Graph permissions | Global Administrator or Privileged Role Administrator |
@@ -184,3 +185,17 @@ Fortytwo never touches billing, and nothing in the setup creates a subscription.
 
 Vending's rights on the landing zone management groups and on `<top>-unused-subscriptions` (to move a landing zone's
 subscription into place and build in it) come from platform, which creates those groups.
+
+## Empty states
+
+A plan runs as the plan identity, which may only read the state. But Terraform's Azure backend writes an empty state
+the first time it meets a key, even with `-lock=false`, so a first plan would fail. So whoever makes a state container
+also writes its first, empty state:
+
+| State | Written by |
+|---|---|
+| `launchpad/launchpad.tfstate` | `prepare.sh`, as you |
+| `platform/platform.tfstate`, `vending/vending.tfstate` | launchpad's apply, as `launchpad-apply` (`_tf-apply.yml`, `seed_states`) |
+| Each landing zone environment's | vending's apply (not built yet) |
+
+A state that exists is never touched.

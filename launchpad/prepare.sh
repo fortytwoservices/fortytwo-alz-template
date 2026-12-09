@@ -357,6 +357,44 @@ else
     --subscription "$sub_management" -n launchpad --public-access off --only-show-errors
 fi
 
+# Launchpad's state, empty. Its plan runs as launchpad-plan, which may only read, and Terraform's backend writes an
+# empty state the first time it meets a key, so it is written here: as you, with a data role on the container that is
+# removed again afterwards. Launchpad writes platform's and vending's the same way (_tf-apply.yml, seed_states).
+if $DRY_RUN; then
+  note "would write an empty launchpad.tfstate in the container, if there is none (with a data role for a few minutes)"
+else
+  blob=(--auth-mode login --account-name "$st" --container-name launchpad --name launchpad.tfstate --only-show-errors)
+  me=$(az ad signed-in-user show --query id -o tsv)
+  temporary_role=false
+  if [[ -z $(az role assignment list --assignee "$me" --role "$ROLE_BLOB_CONTRIBUTOR" --scope "$container_id" --query "[].id" -o tsv 2>/dev/null) ]]; then
+    change "you: Storage Blob Data Contributor on the launchpad container, for now" az role assignment create \
+      --assignee-object-id "$me" --assignee-principal-type User --role "$ROLE_BLOB_CONTRIBUTOR" --scope "$container_id" \
+      --only-show-errors
+    temporary_role=true
+  fi
+  exists=""
+  for try in $(seq 1 40); do # a new role takes a few minutes to reach the storage account
+    exists=$(az storage blob exists "${blob[@]}" --query exists -o tsv 2>/dev/null) && break
+    [[ $try == 1 ]] && note "waiting for the role to take effect (up to 10 minutes)"
+    sleep 15
+  done
+  [[ -n $exists ]] || die "Could not read the launchpad container as you after 10 minutes. Run this again."
+  if [[ $exists == true ]]; then
+    ok "launchpad.tfstate exists"
+  else
+    tf_version=$(cat .terraform-version 2>/dev/null || true)
+    hex=$(openssl rand -hex 16)
+    lineage=${hex:0:8}-${hex:8:4}-${hex:12:4}-${hex:16:4}-${hex:20:12}
+    printf '{"version":4,"terraform_version":"%s","serial":0,"lineage":"%s","outputs":{},"resources":[],"check_results":null}\n' \
+      "${tf_version:-1.0.0}" "$lineage" >"$tmp/empty.tfstate"
+    change "an empty launchpad.tfstate" az storage blob upload "${blob[@]}" --file "$tmp/empty.tfstate" --overwrite false
+  fi
+  if $temporary_role; then
+    change "remove your data role on the launchpad container" az role assignment delete --assignee "$me" \
+      --role "$ROLE_BLOB_CONTRIBUTOR" --scope "$container_id" --only-show-errors
+  fi
+fi
+
 # --- 3. The identities --------------------------------------------------------------------------------------------
 
 step "3. The identities"
@@ -416,7 +454,8 @@ assign() {
 }
 
 assign launchpad-apply "$ROLE_OWNER" "$mg_id" "Owner on $top"
-assign launchpad-apply "$ROLE_BLOB_CONTRIBUTOR" "$container_id" "Storage Blob Data Contributor on its state container"
+# On the account: its own state, and the empty states it writes for platform and vending (_tf-apply.yml, seed_states).
+assign launchpad-apply "$ROLE_BLOB_CONTRIBUTOR" "$st_id" "Storage Blob Data Contributor on the state account"
 assign launchpad-plan "$ROLE_READER" "$mg_id" "Reader on $top"
 assign launchpad-plan "$ROLE_BLOB_READER" "$container_id" "Storage Blob Data Reader on its state container"
 
