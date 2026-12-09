@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.3.1...v0.4.0) (2026-12-09)
+
+
+### Features
+
+* **launchpad:** empty states for read-only plans ([3bf609e](https://github.com/fortytwoservices/fortytwo-alz-template/commit/3bf609eec00bad3d3017f7f5b10f06d1b10a410e))
+* **launchpad:** empty states for read-only plans ([9fe6701](https://github.com/fortytwoservices/fortytwo-alz-template/commit/9fe6701a0f6593e17a04df436974000add0ffe6f))
+
 ## [0.3.1](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.3.0...v0.3.1) (2026-12-09)
 
 
