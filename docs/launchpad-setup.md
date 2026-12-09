@@ -3,7 +3,8 @@
 Done once per customer. Three things by hand, then the pipeline takes over:
 
 1. **The repo.** Create it, copy Fortytwo's repo into it, and push.
-2. **The GitHub Apps.** GitHub only lets a person create an App, in the browser.
+2. **The GitHub Apps.** GitHub only lets a person create an App, in the browser. Fortytwo also gives the customer a
+   key for its read App, which the sync uses to read Fortytwo's private repo.
 3. **`launchpad/prepare.sh`.** It asks for the customer's values, makes what launchpad needs before it can run, and
    writes `config/customer.yaml`.
 
@@ -104,13 +105,21 @@ git remote add origin https://github.com/<org>/<repo>.git && git push -u origin 
   "Fortytwo files" checks them on every pull request.
 - **Nothing deploys yet.** The Launchpad workflow waits for the deploy App (`GH_APP_CLIENT_ID`), which step 3 sets.
 
-**2. Create the two GitHub Apps** in the customer's organization (Settings, Developer settings, GitHub Apps). For
-each: no webhook, installable on this account only. Then install it, and generate and download a private key (`.pem`).
+**2. The GitHub Apps.**
+
+Create two Apps in the customer's organization (Settings, Developer settings, GitHub Apps). For each:
+- no webhook;
+- installable on this account only;
+- once created, install it, then generate and download a private key (`.pem`).
+
+The two Apps:
 - **The deploy App**, for launchpad and vending, with the permissions in the table above. Vending creates repos, so
   install it on all repositories, or add each new landing zone repo to it.
-- **The sync App**: Contents, Pull requests and Workflows (write), and Attestations (read). Install it on this repo.
-  While Fortytwo's repo isn't public, only a repo in Fortytwo's own organization can sync, with the sync App
-  installed on `fortytwo-alz-template` too.
+- **The sync App**: Contents, Pull requests and Workflows (write). Install it on this repo only.
+
+From Fortytwo, get **a key for Fortytwo's read App**, made for this customer: in the read App's settings, generate a
+private key, and note which customer has it. The read App is read-only and installed on Fortytwo's repo only
+(docs/workflows.md, "Sync").
 
 **3. Run `launchpad/prepare.sh`** from the repo's root. Try it with `--dry-run` first: it asks the same questions and
 shows what it would do, without changing anything.
@@ -121,7 +130,7 @@ launchpad/prepare.sh --dry-run
 launchpad/prepare.sh
 ```
 It asks for the customer's name and prefix, the tenant, region and top management group, the three subscriptions,
-the GitHub repo and reviewers, and the two Apps' client IDs and key files. Then:
+the GitHub repo and reviewers, and the three Apps' client IDs and key files. Then:
 
 | | What it makes | Rights it uses |
 |---|---|---|
@@ -130,7 +139,7 @@ the GitHub repo and reviewers, and the two Apps' client IDs and key files. Then:
 | 3 | The identities `id-<prefix>-launchpad-plan`, `-launchpad-apply`, `-vending-plan` and `-vending-apply`, and launchpad's federated credentials, on GitHub's immutable subject | The same |
 | 4 | Launchpad's roles (the permissions table above) | Owner on the top group |
 | 5 | Vending's Graph permissions | Global Administrator or Privileged Role Administrator |
-| 6 | The Apps' repository variables and secrets; the environments `launchpad-plan` and `launchpad-apply` (main only, you as reviewer until launchpad sets them from `customer.yaml`), their variables and `TFPLAN_PASSPHRASE` | Admin of the repo |
+| 6 | The three Apps' repository variables and secrets; the environments `launchpad-plan` and `launchpad-apply` (main only, you as reviewer until launchpad sets them from `customer.yaml`), their variables and `TFPLAN_PASSPHRASE` | Admin of the repo |
 | 7 | `config/customer.yaml`, from your answers. If it has changed, you see the difference first | — |
 
 - **Safe to run again:** what exists is kept, so after a failure, fix the cause and run it again.

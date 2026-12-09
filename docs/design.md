@@ -5,20 +5,22 @@ Research behind it: "Replicating landing zone IaC to customers" (Fortytwo's inte
 
 ## 1. Distribution model
 
-- **One internal repo is the product source.** It is public. It is also "customer zero": its own `config/` and
-  `landingzones/` describe Fortytwo's internal test tenant.
+- **One repo is the product source**, `fortytwo-alz-template`. It stays private: paying customers may read all of
+  it through Fortytwo's read App, the public can't. Customer zero is `fortytwo-alz-internal-development`, a repo set
+  up like a customer's, deployed in Fortytwo's internal test tenant.
 - **Onboarding:** the repo is copied once into a new repo in the customer's GitHub org.
 - **Updates are pulled by the customer, never pushed by Fortytwo.** `sync.yml` runs in the customer's repo, on a
-  schedule or by hand. It reads Fortytwo's public releases and opens a pull request with the new release.
+  schedule or by hand. It reads Fortytwo's releases with Fortytwo's read App (read-only, installed on Fortytwo's
+  repo only, a key for each customer), and opens a pull request with the new release.
   Fortytwo holds no write access to any customer. A compromised Fortytwo GitHub can publish a bad release but
   cannot reach into customer orgs; the customer's PR review, plan, and optional delay are the guard.
 - **What is synced:** `.github/workflows/`, `.github/config/` and `launchpad/` only. Everything else is a one-time copy at
   onboarding and belongs to the customer afterwards.
 - **Module updates come from Dependabot** in the customer repo, which bumps the Fortytwo module refs in
   `platform/` and `vending/`.
-- **Credentials:** a GitHub App owned by the customer, created in their org at onboarding. `GITHUB_TOKEN` cannot
-  push changes under `.github/workflows/`, and pull requests it opens trigger no workflows. Fortytwo never holds
-  the App's key.
+- **Credentials:** a sync App owned by the customer, created in their org at onboarding and installed on their repo
+  only. `GITHUB_TOKEN` cannot push changes under `.github/workflows/`, and pull requests it opens trigger no
+  workflows. Fortytwo never holds the App's key.
 
 ## 2. Customer platform repo layout
 

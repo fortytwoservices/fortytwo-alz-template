@@ -1,7 +1,8 @@
 # Fortytwo sync: offers this repo the newest Fortytwo release, as a pull request. Synced from Fortytwo: do not
 # edit in a customer repo.
 #
-# The customer's repo pulls from Fortytwo's public repo. Fortytwo never has access to the customer's repo.
+# The customer's repo pulls from Fortytwo's private repo, with Fortytwo's read App. Fortytwo never has access to the
+# customer's repo.
 # What a release replaces is listed in .fortytwo/release.json: the workflows in this folder, .github/config/ and
 # launchpad/.
 # Nothing else is touched. A file Fortytwo removed in the release is removed here too.
@@ -10,10 +11,13 @@
 # release workflow (artifact attestation), replace the files the current release listed with the new ones, and
 # open (or update) one pull request on the branch fortytwo/sync. The pull request's own runs plan what it changes.
 #
-# Needs the customer's own sync App (GITHUB_TOKEN may not change workflow files, and pull requests it opens start
-# no runs):
-#   variable FORTYTWO_SYNC_APP_CLIENT_ID, secret FORTYTWO_SYNC_APP_PRIVATE_KEY;
-#   App permissions: Contents, Pull requests and Workflows (write), on this repo only.
+# Needs two GitHub Apps:
+# - The customer's own sync App, which writes here (GITHUB_TOKEN may not change workflow files, and pull requests it
+#   opens start no runs): variable FORTYTWO_SYNC_APP_CLIENT_ID, secret FORTYTWO_SYNC_APP_PRIVATE_KEY. Permissions:
+#   Contents, Pull requests and Workflows (write). Installed on this repo only.
+# - Fortytwo's read App, which reads Fortytwo's repo: variable FORTYTWO_READ_APP_CLIENT_ID, secret
+#   FORTYTWO_READ_APP_PRIVATE_KEY (this customer's own key, from Fortytwo). Permissions: Contents and Attestations
+#   (read). Installed on Fortytwo's repo only, so it can reach nothing else.
 # Optional variables: FORTYTWO_SOURCE_REPOSITORY (default fortytwoservices/fortytwo-alz-template),
 #   FORTYTWO_SYNC_DELAY_DAYS (default 0).
 name: Fortytwo sync
@@ -68,16 +72,14 @@ jobs:
           permission-pull-requests: write
           permission-workflows: write
 
-      # While Fortytwo's repo isn't public, only a repo in the same organization can sync from it, with the sync App
-      # installed on Fortytwo's repo too. A public source needs no token of its own: then this step fails, and is skipped.
+      # Fortytwo's read App: read-only, on Fortytwo's repo only. Without it, only a public source can be read.
       - name: GitHub - Source token
         id: source
-        if: steps.here.outputs.skip != 'true' && steps.here.outputs.source_owner == github.repository_owner
-        continue-on-error: true
+        if: steps.here.outputs.skip != 'true' && vars.FORTYTWO_READ_APP_CLIENT_ID != ''
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          client-id: ${{ vars.FORTYTWO_SYNC_APP_CLIENT_ID }}
-          private-key: ${{ secrets.FORTYTWO_SYNC_APP_PRIVATE_KEY }}
+          client-id: ${{ vars.FORTYTWO_READ_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FORTYTWO_READ_APP_PRIVATE_KEY }}
           owner: ${{ steps.here.outputs.source_owner }}
           repositories: ${{ steps.here.outputs.source_name }}
           permission-contents: read
@@ -105,8 +107,11 @@ jobs:
             target=$WANTED
           else
             cutoff=$(date -u -d "-${DELAY_DAYS} days" +%Y-%m-%dT%H:%M:%SZ)
-            target=$(gh api "repos/$SOURCE/releases?per_page=50" \
-              --jq "[.[] | select(.draft == false and .prerelease == false and .published_at <= \"$cutoff\")][0].tag_name // empty")
+            if ! target=$(gh api "repos/$SOURCE/releases?per_page=50" \
+              --jq "[.[] | select(.draft == false and .prerelease == false and .published_at <= \"$cutoff\")][0].tag_name // empty"); then
+              echo "::error::Can't read the releases of $SOURCE. Is Fortytwo's read App set (FORTYTWO_READ_APP_CLIENT_ID and FORTYTWO_READ_APP_PRIVATE_KEY), with this repo's key?"
+              exit 1
+            fi
           fi
           echo "Current: $current. Newest allowed (delay ${DELAY_DAYS} days): ${target:-none}."
           if [[ -z $target || $target == "$current" ]]; then
