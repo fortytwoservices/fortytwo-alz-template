@@ -106,7 +106,23 @@ landingzones/
   - its own Entra groups, one for each key under `rbac_entra_groups` (`owner`, `contributor`, `reader`), each with
     that role on the landing zone's subscription, the members listed under it, and the landing zone's `owner` as
     the group's owner;
-  - the spoke network: VNet, subnets, NSGs and route table, and its peering to the hub.
+  - the spoke network: VNet, subnets, NSGs and route table, and its peering to the hub;
+  - its firewall rules: a rule collection group of its own in the hub's firewall policy.
+
+**Internet access.** Each landing zone's file has `internet`, optional, true by default.
+- The route table is the same either way: a default route (`0.0.0.0/0`) to the hub's firewall, with gateway route
+  propagation off, on every subnet. Without it, traffic could leave the spoke without passing the firewall.
+- `internet: true` adds an application rule to the landing zone's rule collection group: HTTP and HTTPS to any name,
+  from the landing zone's address space. Other ports are rules of its own.
+- The platform's rules (`platform/tfvars/prod/`: Windows Update, Azure Monitor, Windows activation) apply to every
+  landing zone, with or without internet.
+
+**The landing zone can't change its network.** Vending owns the spoke network, the route table, the peering and the
+firewall rules. The landing zone's identities and Entra groups get no rights that would let them change these.
+
+**Firewall rule priorities.** In each hub's policy, rule collection groups 100 to 999 are the platform's (`platform`),
+1000 and up the landing zones', one each, written by vending. Azure takes one change to a policy at a time, so every
+group retries while another is written.
 
 ## 5. Landing zone repo (`app1`)
 
@@ -231,11 +247,11 @@ population plan was kept outside this repo.
 
 | mlz-core today | New home | Module choices kept |
 |---|---|---|
-| `bootstrap/terraform`: state account, pipeline identities, GitHub environments and variables, runners, hub-peering custom role | `launchpad/` | `az-tf-mlz-github-runners` v0.1.0 (optional). azapi and the GitHub provider directly. The top management group becomes the manual step 3. |
+| `bootstrap/terraform`: state account, pipeline identities, GitHub environments and variables, hub-peering custom role | `launchpad/` | azapi and the GitHub provider directly. The top management group becomes the manual step 3. mlz-core's self-hosted runners are not carried over: every job runs on GitHub-hosted runners. |
 | `governance/terraform`: management group hierarchy, ALZ policies, management resources | `platform/` | `Azure/avm-ptn-alz/azurerm` 0.22.0 with the ALZ library refs and the custom lib (`governance/lib/`); `az-tf-mlz-management` v0.2.0 |
 | `platform/terraform`: hubs | `platform/` | `az-tf-mlz-connectivity-hub` v0.1.0 |
 | `platform/networks/terraform`: management and identity networks | `platform/` | AVM `avm-res-network-virtualnetwork` (and its peering submodule) and `az-tf-mlz-route-table` v0.1.1, called from the root. No platform-network module repo. |
-| `platform/rules/terraform`: firewall rules | `platform/` | `az-tf-mlz-azure-firewall//modules/rule_collection_group` v0.1.4 |
+| `platform/rules/terraform`: firewall rules | `platform/` (`firewall.tf`, rules in `tfvars/prod/`) | Rule collection groups as `azapi_resource` in the root. No rule module. |
 | `vending/terraform`: subscription, network, identities, state, workload repo | `vending/` | `Azure/avm-ptn-alz-sub-vending/azure` 0.3.4; `az-tf-mlz-route-table` v0.1.1; azapi and the GitHub provider |
 | `modules/naming` (names from the customer's template) | Gone: names are written out in each resource, with the suffixes in `naming.tf` (section 3) | |
 | `starter/mlz-workload` | The landing zone repo's starting content (`terraform/` and `tfvars/<env>/`) | |
