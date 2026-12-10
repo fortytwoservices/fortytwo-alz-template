@@ -14,10 +14,14 @@ terraform/
 ```
 
 **What vending made** for each environment reaches Terraform as `var.landingzone` (`terraform/variables.tf`):
-- the subscription;
-- the IDs and names of the network's resource group, virtual network, subnets, NSGs and route table;
-- the address space and DNS servers;
+- the subscription and region;
+- the name suffixes: `terraform/naming.tf` gives `local.name_suffix[region]`, for names like `rg-app-app1-dev`;
+- the names of the network's resource group, virtual network, subnets, NSGs and route tables. `terraform/network.tf`
+  looks them up in Azure and gives `local.network`: IDs, address ranges, DNS servers and routes;
 - the Entra groups and the tags.
+
+The network is vending's: use it (a private endpoint in `local.network.subnets["private_endpoints"].id`), but don't
+manage it here.
 
 Vending keeps it in the GitHub environment variable `LANDINGZONE`, on both of the environment's GitHub
 environments, and writes it again when anything in it changes. It is never a file in this repo.
