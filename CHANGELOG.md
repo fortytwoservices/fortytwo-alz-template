@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.1](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.6.0...v0.6.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* platform's jobs read their environments' TFPLAN_PASSPHRASE ([551614f](https://github.com/fortytwoservices/fortytwo-alz-template/commit/551614f3d4f20926d29f432abdc56ef6eddd116e))
+* platform's jobs read their environments' TFPLAN_PASSPHRASE ([ede3175](https://github.com/fortytwoservices/fortytwo-alz-template/commit/ede3175bca00c410d71daad553627740459edc5b))
+
 ## [0.6.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.5.0...v0.6.0) (2026-12-10)
 
 
