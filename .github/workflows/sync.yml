@@ -43,7 +43,7 @@ permissions:
 jobs:
   sync:
     name: Sync
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.RUNS_ON || '["ubuntu-latest"]') }}
     timeout-minutes: 15
     env:
       SOURCE: ${{ vars.FORTYTWO_SOURCE_REPOSITORY || 'fortytwoservices/fortytwo-alz-template' }}

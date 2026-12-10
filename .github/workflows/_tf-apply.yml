@@ -28,6 +28,7 @@ on:
         type: string
         default: ""
       runs_on:
+        description: "The runner labels, as JSON. Callers pass the repository variable RUNS_ON."
         required: false
         type: string
         default: '["ubuntu-latest"]'

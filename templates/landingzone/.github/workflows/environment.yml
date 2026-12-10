@@ -55,7 +55,7 @@ jobs:
   changes:
     name: Shared code changed?
     if: ${{ !inputs.combined && github.event_name != 'workflow_dispatch' }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.RUNS_ON || '["ubuntu-latest"]') }}
     timeout-minutes: 5
     outputs:
       shared: ${{ steps.diff.outputs.shared }}
@@ -81,9 +81,11 @@ jobs:
     with:
       environment: __WORKLOAD__-__ENVIRONMENT__
       working_directory: terraform
+      runs_on: ${{ vars.RUNS_ON || '["ubuntu-latest"]' }}
       tfvars_directory: tfvars/__ENVIRONMENT__
       tf_action: ${{ inputs.tf_action || 'plan' }}
       tf_log_level: ${{ inputs.tf_log_level || 'OFF' }}
+    secrets: inherit
 
   apply:
     name: Apply
@@ -95,4 +97,6 @@ jobs:
     with:
       environment: __WORKLOAD__-__ENVIRONMENT__
       working_directory: terraform
+      runs_on: ${{ vars.RUNS_ON || '["ubuntu-latest"]' }}
       tf_log_level: ${{ inputs.tf_log_level || 'OFF' }}
+    secrets: inherit

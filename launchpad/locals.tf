@@ -15,6 +15,8 @@ locals {
   reviewer_users     = toset(try(local.github.reviewers.users, []))
   required_approvals = try(local.github.required_approvals, 1)
   admins_bypass      = try(local.github.admins_bypass, false)
+  # Every workflow runs on a runner with all these labels. Default: GitHub's hosted runners.
+  runner_labels = try(local.github.runner_labels, ["ubuntu-latest"])
 
   tenant_id = local.customer.tenant_id
   # identity is optional: left out, empty or a placeholder (00000000-0000-0000-0000-...) while identity isn't deployed.

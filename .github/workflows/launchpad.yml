@@ -53,6 +53,7 @@ jobs:
     with:
       environment: launchpad
       working_directory: launchpad
+      runs_on: ${{ vars.RUNS_ON || '["ubuntu-latest"]' }}
       github_app: true
       tf_action: ${{ inputs.tf_action || 'plan' }}
       tf_log_level: ${{ inputs.tf_log_level || 'OFF' }}
@@ -68,6 +69,7 @@ jobs:
     with:
       environment: launchpad
       working_directory: launchpad
+      runs_on: ${{ vars.RUNS_ON || '["ubuntu-latest"]' }}
       github_app: true
       seed_states: platform/platform.tfstate vending/vending.tfstate # read-only plans need a state to start from
       tf_log_level: ${{ inputs.tf_log_level || 'OFF' }}
