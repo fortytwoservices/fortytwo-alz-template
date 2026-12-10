@@ -57,6 +57,7 @@ jobs:
     with:
       environment: vending
       working_directory: vending
+      runs_on: ${{ vars.RUNS_ON || '["ubuntu-latest"]' }}
       github_app: true
       tf_action: ${{ inputs.tf_action || 'plan' }}
       tf_log_level: ${{ inputs.tf_log_level || 'OFF' }}
@@ -72,6 +73,7 @@ jobs:
     with:
       environment: vending
       working_directory: vending
+      runs_on: ${{ vars.RUNS_ON || '["ubuntu-latest"]' }}
       github_app: true
       tf_log_level: ${{ inputs.tf_log_level || 'OFF' }}
     secrets: inherit

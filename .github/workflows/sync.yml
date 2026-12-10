@@ -1,4 +1,4 @@
-# Fortytwo sync: offers this repo the newest Fortytwo release, as a pull request. Synced from Fortytwo: do not
+# Fortytwo downstream sync: offers this repo the newest Fortytwo release, as a pull request. Synced from Fortytwo: do not
 # edit in a customer repo.
 #
 # The customer's repo pulls from Fortytwo's private repo, with Fortytwo's read App. Fortytwo never has access to the
@@ -20,7 +20,7 @@
 #   (read). Installed on Fortytwo's repo only, so it can reach nothing else.
 # Optional variables: FORTYTWO_SOURCE_REPOSITORY (default fortytwoservices/fortytwo-alz-template),
 #   FORTYTWO_SYNC_DELAY_DAYS (default 0).
-name: Fortytwo sync
+name: Fortytwo downstream sync
 
 on:
   schedule:
@@ -43,7 +43,7 @@ permissions:
 jobs:
   sync:
     name: Sync
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.RUNS_ON || '["ubuntu-latest"]') }}
     timeout-minutes: 15
     env:
       SOURCE: ${{ vars.FORTYTWO_SOURCE_REPOSITORY || 'fortytwoservices/fortytwo-alz-template' }}

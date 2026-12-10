@@ -54,6 +54,7 @@ jobs:
     with:
       environment: platform
       working_directory: platform
+      runs_on: ${{ vars.RUNS_ON || '["ubuntu-latest"]' }}
       # Platform's settings for prod. Another environment would get its own folder and GitHub environments.
       tfvars_directory: tfvars/prod
       tf_action: ${{ inputs.tf_action || 'plan' }}
@@ -72,5 +73,6 @@ jobs:
     with:
       environment: platform
       working_directory: platform
+      runs_on: ${{ vars.RUNS_ON || '["ubuntu-latest"]' }}
       tf_log_level: ${{ inputs.tf_log_level || 'OFF' }}
     secrets: inherit # TFPLAN_PASSPHRASE in platform-apply

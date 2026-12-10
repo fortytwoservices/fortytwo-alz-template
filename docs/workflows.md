@@ -52,6 +52,11 @@ secrets, such as `TFPLAN_PASSPHRASE`, only when the caller passes secrets on.
 
 **Repository level, platform repo only:**
 - `LAUNCHPAD_READY`: set by launchpad once it has set up platform and vending. Until then their workflows skip.
+- `RUNS_ON`: the runner labels, as JSON, from `github.runner_labels` in `customer.yaml`, set by launchpad. Every
+  workflow runs on a runner that has all of them; while it isn't set, on GitHub's hosted runners (`ubuntu-latest`).
+  It is a repository variable because `runs-on` can't read an environment's variables. Vending will set it on the
+  landing zone repos too. If the organization doesn't allow GitHub's hosted runners, set it by hand before
+  launchpad's first run.
 - `GH_APP_CLIENT_ID` (variable) and `GH_APP_PRIVATE_KEY` (secret): the deploy App, for launchpad and vending.
 - `FORTYTWO_SYNC_APP_CLIENT_ID` and `FORTYTWO_SYNC_APP_PRIVATE_KEY`: the customer's sync App.
 - `FORTYTWO_READ_APP_CLIENT_ID` and `FORTYTWO_READ_APP_PRIVATE_KEY`: Fortytwo's read App, with this customer's key.

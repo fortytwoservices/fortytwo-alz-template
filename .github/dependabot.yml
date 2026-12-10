@@ -13,7 +13,7 @@ updates:
         patterns: ["*"]
 
   # Fortytwo's source repo only. These update files a release replaces in customer repos (launchpad/ and the workflows),
-  # which the Fortytwo files check would refuse there. Remove them when onboarding a customer
+  # which the Fortytwo synced files integrity check would refuse there. Remove them when onboarding a customer
   # (docs/launchpad-setup.md, step 8).
   - package-ecosystem: terraform
     directories:
