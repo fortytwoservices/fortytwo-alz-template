@@ -8,7 +8,8 @@
 #   TFSTATE_STORAGE_ACCOUNT, TFSTATE_CONTAINER, TFSTATE_KEY, and optionally TFSTATE_SUBSCRIPTION_ID (defaults to
 #   AZURE_SUBSCRIPTION_ID). In a landing zone repo also LANDINGZONE, the landing zone's facts as JSON, which
 #   reach Terraform as var.landingzone.
-# Environment secret: TFPLAN_PASSPHRASE, which encrypts the plan handed to the apply.
+# Environment secret: TFPLAN_PASSPHRASE, which encrypts the plan handed to the apply. The caller must pass
+#   secrets: inherit: a reusable workflow sees its environment's secrets only then.
 # Roots that manage GitHub (launchpad, vending): the deploy App, as the repository variable GH_APP_CLIENT_ID and the
 #   repository secret GH_APP_PRIVATE_KEY (the caller passes secrets: inherit).
 #

@@ -47,6 +47,9 @@ credential trusts only its own environment.
 | `TFPLAN_PASSPHRASE` | secret | both, the same value | the same |
 | `LANDINGZONE` | variable | both, landing zone environments only | vending: the landing zone's facts as JSON, passed to Terraform as `var.landingzone` |
 
+Every caller of `_tf-plan.yml` and `_tf-apply.yml` passes `secrets: inherit`. A reusable workflow sees its environment's
+secrets, such as `TFPLAN_PASSPHRASE`, only when the caller passes secrets on.
+
 **Repository level, platform repo only:**
 - `LAUNCHPAD_READY`: set by launchpad once it has set up platform and vending. Until then their workflows skip.
 - `GH_APP_CLIENT_ID` (variable) and `GH_APP_PRIVATE_KEY` (secret): the deploy App, for launchpad and vending.

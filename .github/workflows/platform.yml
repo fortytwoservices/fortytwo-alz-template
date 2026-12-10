@@ -58,6 +58,9 @@ jobs:
       tfvars_directory: tfvars/prod
       tf_action: ${{ inputs.tf_action || 'plan' }}
       tf_log_level: ${{ inputs.tf_log_level || 'OFF' }}
+    # A reusable workflow sees its environment's secrets (TFPLAN_PASSPHRASE in platform-plan) only when the caller
+    # passes secrets on.
+    secrets: inherit
 
   apply:
     name: Apply
@@ -70,3 +73,4 @@ jobs:
       environment: platform
       working_directory: platform
       tf_log_level: ${{ inputs.tf_log_level || 'OFF' }}
+    secrets: inherit # TFPLAN_PASSPHRASE in platform-apply
