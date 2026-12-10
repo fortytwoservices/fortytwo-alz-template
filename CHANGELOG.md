@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.6.1...v0.7.0) (2026-12-10)
+
+
+### Features
+
+* choose the runners with the RUNS_ON repository variable ([526b7a1](https://github.com/fortytwoservices/fortytwo-alz-template/commit/526b7a124af51627a34b5b148697b9b4d187a402))
+* runner labels in RUNS_ON; design updates for landing zone networking ([52f7786](https://github.com/fortytwoservices/fortytwo-alz-template/commit/52f778678618abce195aaf07825893d4597ecefe))
+
 ## [0.6.1](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.6.0...v0.6.1) (2026-12-10)
 
 
