@@ -49,11 +49,35 @@ vending/                           one-time   root: reads landingzones/, calls t
 | Root | State | Notes |
 |---|---|---|
 | launchpad | own account | Bootstrapped by hand (`launchpad-setup.md`): the platform repo, copied from Fortytwo's; the launchpad identities with federated credentials; its state account; the two GitHub Apps; the `launchpad-plan` and `launchpad-apply` environments. Its first apply imports what it should own (`import` blocks). Then it sets up the rest of this repo and creates the identities, state and GitHub environments for platform and vending. |
-| platform | own | Connectivity, management and identity in one root. |
+| platform | own | Governance, management, connectivity, the platform networks and the firewall rules in one root. Its settings are in `platform/tfvars/prod/`. |
 | vending | own | Reads the same `landingzones/` files as platform. |
 
 Each root has one caller workflow (`launchpad.yml`, `platform.yml`, `vending.yml`). All three use the reusable
 `_tf-*` workflows.
+
+**Platform's settings are environment settings,** in `platform/tfvars/prod/` (`platform.yml` loads every file
+there): allowed regions, the security contact, the workspace, the hubs' address spaces, the firewall and its SKU,
+the gateways, DNS. Platform has only prod, and `prod` is part of its names. Another environment later is another
+folder, plus its GitHub environments. `config/customer.yaml` keeps what all roots share.
+
+**Landing zone state lives in the management subscription,** away from the workloads and from platform's and
+vending's own state. Launchpad makes one resource group for it. Vending makes one storage account there for each
+landing zone (each `landingzones/<workload>/<workload>-<env>.yaml`), and gives that landing zone's identities their
+data roles on it. The account's name is the standard one, or a shorter one the landing zone's YAML gives when the
+standard name is too long: Azure checks the name, Terraform doesn't.
+
+### Naming
+
+Names are written out in each resource: `<abbreviation>-<purpose>-<suffix>`, for example `rg-management-42-prod`.
+There is no naming module.
+- `naming.tf` (one-time, in platform and vending alike) holds the suffixes: `suffix` (`<prefix>-<env>`, `42-prod`)
+  and `suffix_region` (`42-prod-swc`, for each region in `region_code`). `name_suffix` picks one, from
+  `customer.yaml`'s `naming.region_in_names`: true for a customer in more than one region. That is decided when the
+  project starts, because changing it renames everything.
+- A customer whose convention differs gets different suffixes in `naming.tf`. Resource definitions stay the same.
+- A name that allows no hyphens drops them where it is set: `replace("st-...-${local.name_suffix[...]}", "-", "")`.
+- Vending finds platform's resources by name, so both `naming.tf` files must agree.
+- Launchpad keeps its own names (`rg-42-launchpad`, `id-42-platform-apply`).
 
 ## 4. Landing zones
 
@@ -210,10 +234,10 @@ population plan was kept outside this repo.
 | `bootstrap/terraform`: state account, pipeline identities, GitHub environments and variables, runners, hub-peering custom role | `launchpad/` | `az-tf-mlz-github-runners` v0.1.0 (optional). azapi and the GitHub provider directly. The top management group becomes the manual step 3. |
 | `governance/terraform`: management group hierarchy, ALZ policies, management resources | `platform/` | `Azure/avm-ptn-alz/azurerm` 0.22.0 with the ALZ library refs and the custom lib (`governance/lib/`); `az-tf-mlz-management` v0.2.0 |
 | `platform/terraform`: hubs | `platform/` | `az-tf-mlz-connectivity-hub` v0.1.0 |
-| `platform/networks/terraform`: management and identity networks | `platform/` | `modules/platform-network` (AVM `avm-res-network-virtualnetwork` plus its peering submodule, `az-tf-mlz-route-table` v0.1.1). It becomes a Fortytwo module repo. |
+| `platform/networks/terraform`: management and identity networks | `platform/` | AVM `avm-res-network-virtualnetwork` (and its peering submodule) and `az-tf-mlz-route-table` v0.1.1, called from the root. No platform-network module repo. |
 | `platform/rules/terraform`: firewall rules | `platform/` | `az-tf-mlz-azure-firewall//modules/rule_collection_group` v0.1.4 |
 | `vending/terraform`: subscription, network, identities, state, workload repo | `vending/` | `Azure/avm-ptn-alz-sub-vending/azure` 0.3.4; `az-tf-mlz-route-table` v0.1.1; azapi and the GitHub provider |
-| `modules/naming` (names from the customer's template) | A Fortytwo module repo, used by all three roots and the landing zone repos | Unchanged |
+| `modules/naming` (names from the customer's template) | Gone: names are written out in each resource, with the suffixes in `naming.tf` (section 3) | |
 | `starter/mlz-workload` | The landing zone repo's starting content (`terraform/` and `tfvars/<env>/`) | |
 
 Providers and versions as in mlz-core: azapi `~> 2.13`, GitHub `~> 6.6`, time `~> 0.13`, and Terraform 1.17.0.
@@ -227,8 +251,8 @@ Terraform runs. Here, Terraform reads the YAML itself (`yamldecode`). The Python
 |---|---|
 | Layered defaults: all landing zones, then the workload, then the environment | `merge()` in locals |
 | Checks with readable errors | Variable `validation` blocks, plus `check` blocks and preconditions |
-| Naming | Already Terraform (`modules/naming`) |
-| Names recorded once and then kept (`names.yaml`), so a template change never renames resources | Open: names in state (`terraform_data`), or an explicit override in the YAML |
+| Naming | `naming.tf`'s suffixes, names written out in each resource (section 3) |
+| Names recorded once and then kept (`names.yaml`), so a template change never renames resources | Gone: the convention is fixed when the project starts, in `naming.tf` |
 | IP allocator (`ip-plan.yaml`, committed by the pipeline) | Open: fixed address ranges in each landing zone's YAML, or Azure Virtual Network Manager IP address pools (verify availability and provider support) |
 | Contracts between roles (`_generated/*.yaml` by pull request) | Gone. Platform and vending share a repo: vending finds platform's resources with data sources, by their names. It doesn't read platform's state, which would need access to it. |
 | Values for the workload repo (`mlz.auto.tfvars.json`) | The GitHub environment variable `LANDINGZONE` (JSON) on each landing zone environment, which the pipeline passes as `var.landingzone` (section 6). |
@@ -250,8 +274,6 @@ exactly the reviewed changes. Details: `workflows.md`.
 ## 9. Open items
 
 - **IP allocation without Python:** fixed ranges in the YAML, or Azure Virtual Network Manager IP address pools.
-- **Keeping names stable** when the naming template changes.
-- **Where firewall rules live:** their own folder (as in mlz-core), or inside each landing zone's YAML.
 
 - **Promotion order** for the collective workflow: an explicit key in each environment file, or a default
   order by name.
