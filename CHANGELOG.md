@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.4.1...v0.5.0) (2026-12-10)
+
+
+### Features
+
+* load platform's prod settings from platform/tfvars/prod ([79606fa](https://github.com/fortytwoservices/fortytwo-alz-template/commit/79606faaafa432eb8035c9e9fe48bec9ca039ec1))
+* load platform's prod settings from platform/tfvars/prod ([d732772](https://github.com/fortytwoservices/fortytwo-alz-template/commit/d732772a0ab396dbd868612854a494f732decc8c))
+
 ## [0.4.1](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.4.0...v0.4.1) (2026-12-09)
 
 
