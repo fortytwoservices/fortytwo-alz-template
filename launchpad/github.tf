@@ -76,7 +76,8 @@ resource "github_actions_environment_secret" "tfplan" {
   plaintext_value = random_password.tfplan[each.value.root].result
 }
 
-# main changes only through a pull request, and is never rewritten or deleted. The "Fortytwo files" check must pass.
+# main changes only through a pull request, and is never rewritten or deleted. The job "Fortytwo files unchanged", in
+# the "Fortytwo synced files integrity check" workflow, must pass.
 # The plans aren't required checks: each runs only when its paths change.
 resource "github_repository_ruleset" "main" {
   name        = "main"

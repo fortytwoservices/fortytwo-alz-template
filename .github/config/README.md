@@ -8,7 +8,7 @@ Configuration that the workflows, checks and tools in this repo read, one file p
 | `release-please.json`, `release-please-manifest.json` | `release.yml` (release-please) | no: Fortytwo's repo only |
 
 **Synced.** Every file here except `release-please*` is part of a release, so customer repos get it with the
-workflows, and the "Fortytwo files" check guards it.
+workflows, and the "Fortytwo synced files integrity check" check guards it.
 
 **Fixed locations.** A tool that only reads a fixed location stays there: `.github/dependabot.yml`, and
 `CODEOWNERS` (`.github/`). For a tool that takes a path (tflint `--config`, actionlint `-config-file`), the workflow

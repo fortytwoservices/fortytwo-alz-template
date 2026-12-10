@@ -23,7 +23,7 @@ The permissions below follow from this scope (draft assumptions, to confirm).
   variables;
 - the environments `platform-plan`, `platform-apply`, `vending-plan` and `vending-apply`, with their reviewers,
   branch rules, variables and `TFPLAN_PASSPHRASE`;
-- a ruleset on `main`: pull requests only, with `github.required_approvals` approvals; the "Fortytwo files" check;
+- a ruleset on `main`: pull requests only, with `github.required_approvals` approvals; the "Fortytwo synced files integrity check" workflow's job, "Fortytwo files unchanged";
   no force push or deletion;
 - Actions access, so the landing zone repos in the organization can call `_tf-plan.yml` and `_tf-apply.yml`;
 - the repository variable `LAUNCHPAD_READY`. Platform and vending wait for it, so they don't run before launchpad has
@@ -103,7 +103,7 @@ git remote add origin https://github.com/<org>/<repo>.git && git push -u origin 
 ```
 - **No history** is copied from Fortytwo's repo.
 - **`.fortytwo/release.json`** records the release and the SHA-256 of every file a release replaces. The workflow
-  "Fortytwo files" checks them on every pull request.
+  "Fortytwo synced files integrity check" checks them on every pull request.
 - **Nothing deploys yet.** The Launchpad workflow waits for the deploy App (`GH_APP_CLIENT_ID`), which step 3 sets.
 
 **2. The GitHub Apps.**

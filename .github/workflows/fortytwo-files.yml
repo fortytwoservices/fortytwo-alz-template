@@ -1,11 +1,11 @@
-# Fortytwo files: fails when a file Fortytwo owns differs from the release this repo runs. Synced from Fortytwo:
+# Fortytwo synced files integrity check: fails when a file Fortytwo owns differs from the release this repo runs. Synced from Fortytwo:
 # do not edit in a customer repo.
 #
 # .fortytwo/release.json lists every file a release puts here (the workflows in this folder and launchpad/) with its
 # SHA-256. Those files change only through the sync's pull request. An edit made in place would be undone by the
 # next sync without anyone noticing, so it is stopped here instead. Changes that customers need go in their own
 # files beside these, or to Fortytwo.
-name: Fortytwo files
+name: Fortytwo synced files integrity check
 
 on:
   pull_request:
