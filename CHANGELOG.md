@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.5.0...v0.6.0) (2026-12-10)
+
+
+### Features
+
+* run platform automatically on pull requests and pushes to main ([d5bfbc6](https://github.com/fortytwoservices/fortytwo-alz-template/commit/d5bfbc6bed9cf52fd689232c35dc469475f3b238))
+* run platform automatically, and color in the run log ([5e94810](https://github.com/fortytwoservices/fortytwo-alz-template/commit/5e94810682f42031d6ae5fa0797fd8d60bc5f228))
+* Terraform's colors in the run log ([9f3f9d9](https://github.com/fortytwoservices/fortytwo-alz-template/commit/9f3f9d959189d8c172aced918abb422a3f13b7ae))
+
 ## [0.5.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.4.1...v0.5.0) (2026-12-10)
 
 
