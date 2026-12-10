@@ -17,6 +17,8 @@ locals {
   admins_bypass      = try(local.github.admins_bypass, false)
   # Every workflow runs on a runner with all these labels. Default: GitHub's hosted runners.
   runner_labels = try(local.github.runner_labels, ["ubuntu-latest"])
+  # The sync keeps templates/ (the landing zone template) up to date, unless the customer has made it its own.
+  sync_templates = try(local.customer.fortytwo.sync_templates, true)
 
   tenant_id = local.customer.tenant_id
   # identity is optional: left out, empty or a placeholder (00000000-0000-0000-0000-...) while identity isn't deployed.

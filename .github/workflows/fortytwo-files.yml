@@ -1,8 +1,9 @@
 # Fortytwo synced files integrity check: fails when a file Fortytwo owns differs from the release this repo runs.
 # Synced from Fortytwo: do not edit in a customer repo.
 #
-# .fortytwo/release.json lists every file a release puts here (the workflows in this folder and launchpad/) with its
-# SHA-256. Those files change only through the sync's pull request. An edit made in place would be undone by the
+# .fortytwo/release.json lists every file a release puts here (the workflows in this folder, .github/config/,
+# launchpad/ and templates/) with its SHA-256. With FORTYTWO_SYNC_TEMPLATES false, templates/ is the customer's own and
+# isn't checked. Those files change only through the sync's pull request. An edit made in place would be undone by the
 # next sync without anyone noticing, so it is stopped here instead. Changes that customers need go in their own
 # files beside these, or to Fortytwo.
 name: Fortytwo synced files integrity check
@@ -27,13 +28,18 @@ jobs:
           persist-credentials: false
 
       - name: Compare with the release
+        env:
+          SYNC_TEMPLATES: ${{ vars.FORTYTWO_SYNC_TEMPLATES || 'true' }}
         run: |
           if [[ ! -f .fortytwo/release.json ]]; then
             echo "No .fortytwo/release.json: Fortytwo's source repo, nothing to compare."
             exit 0
           fi
           version=$(jq -r .version .fortytwo/release.json)
-          if ! jq -r '.files | to_entries[] | "\(.value)  \(.key)"' .fortytwo/release.json | sha256sum --check --quiet; then
+          skip=""
+          [[ $SYNC_TEMPLATES == false ]] && skip="templates/"
+          if ! jq -r --arg skip "$skip" '.files | to_entries[] | select($skip == "" or (.key | startswith($skip) | not))
+              | "\(.value)  \(.key)"' .fortytwo/release.json | sha256sum --check --quiet; then
             echo "::error::Files from Fortytwo ALZ $version were changed or removed (above). Undo the change: these files change only through the Fortytwo sync's pull request."
             exit 1
           fi

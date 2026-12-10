@@ -579,6 +579,17 @@ if [[ $gh_plan == enterprise ]]; then
     users: $(list "$reviewer_users")
 "
 fi
+# Optional settings already in the file, kept as they are.
+runner_labels=$(yaml_value github.runner_labels)
+runner_yaml=""
+[[ -n $runner_labels ]] && runner_yaml="
+  runner_labels: $runner_labels"
+sync_templates=$(yaml_value fortytwo.sync_templates)
+fortytwo_yaml=""
+[[ -n $sync_templates ]] && fortytwo_yaml="
+
+fortytwo:
+  sync_templates: $sync_templates          # false: templates/ is ours, and the Fortytwo sync leaves it alone"
 launchpad_yaml=""
 if [[ $st != "st${prefix}launchpadprod" ]]; then
   launchpad_yaml="
@@ -607,7 +618,7 @@ github:
   repository: $gh_repo
   plan: $gh_plan                # enterprise, or team (no reviewers on environments in private repos)
 ${reviewers_yaml}  required_approvals: $(printf '%-12s' "$required_approvals")# approvals a pull request to main needs
-  admins_bypass: $(printf '%-17s' "$admins_bypass")# repository admins may merge without them${launchpad_yaml}
+  admins_bypass: $(printf '%-17s' "$admins_bypass")# repository admins may merge without them${runner_yaml}${fortytwo_yaml}${launchpad_yaml}
 EOF
 
 if $DRY_RUN; then

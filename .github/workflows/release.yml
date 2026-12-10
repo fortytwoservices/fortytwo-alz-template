@@ -54,7 +54,7 @@ jobs:
         run: |
           # What a release replaces in a customer repo. What only Fortytwo's repo uses stays out.
           internal='^\.github/(workflows/release\.yml|config/release-please[^/]*)$'
-          git ls-files -- .github/workflows .github/config launchpad | grep -vE "$internal" | LC_ALL=C sort > "$RUNNER_TEMP/files.txt"
+          git ls-files -- .github/workflows .github/config launchpad templates | grep -vE "$internal" | LC_ALL=C sort > "$RUNNER_TEMP/files.txt"
           mkdir -p .fortytwo
           jq -n --arg version "$TAG" '{version: $version, files: {}}' > .fortytwo/release.json
           while IFS= read -r file; do

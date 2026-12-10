@@ -21,6 +21,7 @@ Read by launchpad, platform and vending. A key added in a later release must be 
 | `github.required_approvals` | no | Approvals a pull request to `main` needs. Default 1 |
 | `github.admins_bypass` | no | Repository admins may merge without those approvals. Default false |
 | `github.runner_labels` | no | The runner labels every workflow runs on: a job runs on a runner that has all of them, for example `[self-hosted, linux, azure]`. Default `[ubuntu-latest]`, GitHub's hosted runners. Launchpad sets it as `RUNS_ON` |
+| `fortytwo.sync_templates` | no | false: the landing zone template (`templates/`) is the customer's own, and the Fortytwo sync leaves it alone. Default true. Launchpad sets it as `FORTYTWO_SYNC_TEMPLATES` |
 | `launchpad` | no | `resource_group`, `storage_account` and `location` of what setup steps 4 and 5 made. Default `rg-<prefix>-launchpad`, `st<prefix>launchpadprod`, `primary_region` |
 
 ## `landingzones/<workload>/<workload>-<env>.yaml`
