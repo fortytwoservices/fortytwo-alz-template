@@ -140,7 +140,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ steps.app.outputs.token }}
           GITHUB_OWNER: ${{ github.repository_owner }}
-        run: terraform apply -input=false -no-color tfplan
+        run: terraform apply -input=false tfplan
 
       # Terraform's backend writes an empty state the first time it meets a key, which a plan identity, read-only,
       # may not do. So the root that makes another root's state container writes its first, empty state.

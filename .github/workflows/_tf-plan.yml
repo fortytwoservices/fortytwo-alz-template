@@ -156,7 +156,7 @@ jobs:
             -backend-config="use_oidc=true"
 
       - name: Terraform - Validate
-        run: terraform validate -no-color
+        run: terraform validate
 
       # -lock=false: the plan identity only reads the state. -detailed-exitcode: 0 no changes, 1 failed, 2 changes.
       - name: Terraform - Plan
@@ -179,11 +179,12 @@ jobs:
             printf 'Variable files: %s\n' "${args[*]:-none}"
           fi
           set +e
-          terraform plan -input=false -lock=false -no-color -detailed-exitcode "${args[@]}" -out=tfplan
+          terraform plan -input=false -lock=false -detailed-exitcode "${args[@]}" -out=tfplan
           code=$?
           set -e
           echo "exitcode=$code" >> "$GITHUB_OUTPUT"
           if [[ $code -eq 1 ]]; then exit 1; fi
+          # The run log keeps Terraform's colors. The summary and the pull request comment are markdown, so plain text.
           terraform show -no-color tfplan > "$RUNNER_TEMP/plan.txt"
 
       - name: Plan - Summary
