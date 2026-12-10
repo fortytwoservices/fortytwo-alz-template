@@ -106,19 +106,23 @@ landingzones/
   - its own Entra groups, one for each key under `rbac_entra_groups` (`owner`, `contributor`, `reader`), each with
     that role on the landing zone's subscription, the members listed under it, and the landing zone's `owner` as
     the group's owner;
-  - the spoke network: VNet, subnets, NSGs and route table, and its peering to the hub;
+  - the spoke network: VNet, subnets, NSGs, a route table for each subnet, and its peering to the hub;
   - its firewall rules: a rule collection group of its own in the hub's firewall policy.
 
 **Internet access.** Each landing zone's file has `internet`, optional, true by default.
-- The route table is the same either way: a default route (`0.0.0.0/0`) to the hub's firewall, with gateway route
-  propagation off, on every subnet. Without it, traffic could leave the spoke without passing the firewall.
+- Every subnet has a route table of its own, so a route added later for one subnet never affects another. Each has
+  a default route (`0.0.0.0/0`) to the hub's firewall, with gateway route propagation off, whatever `internet` says.
+  Without it, traffic could leave the spoke without passing the firewall.
 - `internet: true` adds an application rule to the landing zone's rule collection group: HTTP and HTTPS to any name,
   from the landing zone's address space. Other ports are rules of its own.
 - The platform's rules (`platform/tfvars/prod/`: Windows Update, Azure Monitor, Windows activation) apply to every
   landing zone, with or without internet.
 
-**The landing zone can't change its network.** Vending owns the spoke network, the route table, the peering and the
-firewall rules. The landing zone's identities and Entra groups get no rights that would let them change these.
+**The network is vending's code, not the landing zone's.** Vending manages the spoke network, the route tables, the
+peering and the firewall rules; the landing zone repo's Terraform doesn't manage them. There are no custom
+restrictions: the landing zone's Entra groups keep Owner, Contributor and Reader on the subscription. Who may change
+the network by hand is decided by who gets which group; someone who shouldn't gets Reader, and changes go through
+code. Without access to the platform repo, nobody changes the network through code.
 
 **Firewall rule priorities.** In each hub's policy, rule collection groups 100 to 999 are the platform's (`platform`),
 1000 and up the landing zones', one each, written by vending. Azure takes one change to a policy at a time, so every
