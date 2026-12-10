@@ -5,7 +5,7 @@ When two files set the same variable, the later one wins.
 
 - Put this environment's values in files of your own, for example `app.tfvars`: values for variables you declare in
   `terraform/variables.tf`.
-- What vending made for this environment (network IDs, address space and so on) is not here: it is `var.landingzone`,
+- What vending made for this environment (its network, name suffixes and so on) is not here: it is `var.landingzone`,
   from the GitHub environment variable `LANDINGZONE`.
 
 A change here runs this environment's workflow only.

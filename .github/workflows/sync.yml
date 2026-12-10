@@ -3,9 +3,10 @@
 #
 # The customer's repo pulls from Fortytwo's private repo, with Fortytwo's read App. Fortytwo never has access to the
 # customer's repo.
-# What a release replaces is listed in .fortytwo/release.json: the workflows in this folder, .github/config/ and
-# launchpad/.
-# Nothing else is touched. A file Fortytwo removed in the release is removed here too.
+# What a release replaces is listed in .fortytwo/release.json: the workflows in this folder, .github/config/,
+# launchpad/ and templates/ (the landing zone template). Nothing else is touched. A file Fortytwo removed in the release
+# is removed here too. With FORTYTWO_SYNC_TEMPLATES false (customer.yaml fortytwo.sync_templates, set by launchpad),
+# templates/ is the customer's own: the sync leaves it as it is, and out of .fortytwo/release.json.
 #
 # Steps: find the newest release older than FORTYTWO_SYNC_DELAY_DAYS, verify its archive was built by Fortytwo's
 # release workflow (artifact attestation), replace the files the current release listed with the new ones, and
@@ -19,7 +20,7 @@
 #   FORTYTWO_READ_APP_PRIVATE_KEY (this customer's own key, from Fortytwo). Permissions: Contents and Attestations
 #   (read). Installed on Fortytwo's repo only, so it can reach nothing else.
 # Optional variables: FORTYTWO_SOURCE_REPOSITORY (default fortytwoservices/fortytwo-alz-template),
-#   FORTYTWO_SYNC_DELAY_DAYS (default 0).
+#   FORTYTWO_SYNC_DELAY_DAYS (default 0), FORTYTWO_SYNC_TEMPLATES (default true).
 name: Fortytwo downstream sync
 
 on:
@@ -48,6 +49,7 @@ jobs:
     env:
       SOURCE: ${{ vars.FORTYTWO_SOURCE_REPOSITORY || 'fortytwoservices/fortytwo-alz-template' }}
       DELAY_DAYS: ${{ vars.FORTYTWO_SYNC_DELAY_DAYS || '0' }}
+      SYNC_TEMPLATES: ${{ vars.FORTYTWO_SYNC_TEMPLATES || 'true' }}
       WANTED: ${{ inputs.version }}
       BRANCH: fortytwo/sync
     steps:
@@ -139,7 +141,7 @@ jobs:
           gh attestation verify "$RUNNER_TEMP/release/$archive" --repo "$SOURCE" \
             --signer-workflow "$SOURCE/.github/workflows/release.yml"
           # The archive holds only what a release may replace.
-          bad=$(tar -tzf "$RUNNER_TEMP/release/$archive" | grep -vE '^(\./)?(\.fortytwo/release\.json|\.github/workflows/[^/]+\.ya?ml|\.github/config/.*|launchpad/.*|\.fortytwo/?|\.github/?|\.github/workflows/?)$' || true)
+          bad=$(tar -tzf "$RUNNER_TEMP/release/$archive" | grep -vE '^(\./)?(\.fortytwo/release\.json|\.github/workflows/[^/]+\.ya?ml|\.github/config/.*|launchpad/.*|templates/.*|\.fortytwo/?|\.github/?|\.github/workflows/?)$' || true)
           bad+=$(tar -tzf "$RUNNER_TEMP/release/$archive" | grep -E '(^/|(^|/)\.\.(/|$))' || true)
           if [[ -n $bad ]]; then
             echo "::error::The archive holds files a release may not replace: $bad"
@@ -152,12 +154,26 @@ jobs:
         if: steps.release.outputs.target != ''
         run: |
           git checkout -B "$BRANCH" HEAD   # the default branch, which this run checked out
+          # templates/ is the customer's own when FORTYTWO_SYNC_TEMPLATES is false: left as it is.
+          skip=""
+          [[ $SYNC_TEMPLATES == false ]] && skip="templates/"
           # Remove what the current release put here, then unpack the new release.
-          jq -r '.files | keys[]' .fortytwo/release.json | while IFS= read -r file; do
-            git rm -q --ignore-unmatch -- "$file"
-          done
-          tar -xzf "$ARCHIVE"
-          git add -A -- .github/workflows .github/config launchpad .fortytwo
+          jq -r --arg skip "$skip" '.files | keys[] | select($skip == "" or (startswith($skip) | not))' .fortytwo/release.json |
+            while IFS= read -r file; do
+              git rm -q --ignore-unmatch -- "$file"
+            done
+          mkdir -p "$RUNNER_TEMP/unpacked"
+          tar -xzf "$ARCHIVE" -C "$RUNNER_TEMP/unpacked"
+          if [[ -n $skip ]]; then
+            rm -rf "$RUNNER_TEMP/unpacked/templates"
+            # The release's list without templates/, so the integrity check leaves the customer's template alone.
+            jq --arg skip "$skip" '.files |= with_entries(select(.key | startswith($skip) | not))' \
+              "$RUNNER_TEMP/unpacked/.fortytwo/release.json" > "$RUNNER_TEMP/release.json"
+            mv "$RUNNER_TEMP/release.json" "$RUNNER_TEMP/unpacked/.fortytwo/release.json"
+            echo "templates/ is this repo's own (FORTYTWO_SYNC_TEMPLATES is false): not synced."
+          fi
+          cp -R "$RUNNER_TEMP/unpacked/." .
+          git add -A -- .github/workflows .github/config launchpad templates .fortytwo
           if git diff --cached --quiet; then
             echo "Nothing changes."
             exit 0
@@ -178,7 +194,7 @@ jobs:
             commit -q -m "$title" -m "From $CURRENT to $TARGET, from $SOURCE."
           git push -q --force origin "$BRANCH"
           {
-            echo "Moves this repo from Fortytwo ALZ **$CURRENT** to **$TARGET**: \`.github/workflows/\`, \`.github/config/\` and \`launchpad/\`."
+            echo "Moves this repo from Fortytwo ALZ **$CURRENT** to **$TARGET**: \`.github/workflows/\`, \`.github/config/\`, \`launchpad/\` and, unless turned off, \`templates/\`."
             echo
             echo "Merging changes nothing in Azure by itself: the plans on this pull request show what the release changes, and each apply waits for its reviewers."
             echo

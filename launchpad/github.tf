@@ -139,6 +139,13 @@ resource "github_actions_variable" "runs_on" {
   value         = jsonencode(local.runner_labels)
 }
 
+# false: the sync leaves templates/ alone, and the integrity check doesn't check it.
+resource "github_actions_variable" "sync_templates" {
+  repository    = local.repository
+  variable_name = "FORTYTWO_SYNC_TEMPLATES"
+  value         = tostring(local.sync_templates)
+}
+
 # Set last: platform.yml and vending.yml wait for it, so they never run before their environments, identities, state
 # and rights exist.
 resource "github_actions_variable" "ready" {

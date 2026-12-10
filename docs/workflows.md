@@ -61,6 +61,8 @@ secrets, such as `TFPLAN_PASSPHRASE`, only when the caller passes secrets on.
 - `FORTYTWO_SYNC_APP_CLIENT_ID` and `FORTYTWO_SYNC_APP_PRIVATE_KEY`: the customer's sync App.
 - `FORTYTWO_READ_APP_CLIENT_ID` and `FORTYTWO_READ_APP_PRIVATE_KEY`: Fortytwo's read App, with this customer's key.
 - `FORTYTWO_SYNC_DELAY_DAYS` and `FORTYTWO_SOURCE_REPOSITORY`: optional.
+- `FORTYTWO_SYNC_TEMPLATES`: `false` when the customer keeps its own landing zone template, from
+  `fortytwo.sync_templates` in `customer.yaml`, set by launchpad. Default true.
 
 ## Configuration files
 
@@ -94,10 +96,11 @@ so the sync uses two GitHub Apps:
 1. **Find the release.** `sync.yml` finds the newest release that is older than `FORTYTWO_SYNC_DELAY_DAYS`, or the
    one asked for by hand. It only moves forward.
 2. **Verify the archive.** It downloads the release archive and checks with `gh attestation verify` that Fortytwo's
-   `release.yml` built it. It also checks that the archive holds only workflows, `.github/config/`, `launchpad/` and
-   `.fortytwo/release.json`.
+   `release.yml` built it. It also checks that the archive holds only workflows, `.github/config/`, `launchpad/`,
+   `templates/` and `.fortytwo/release.json`.
 3. **Replace the files.** It removes the files the current release listed, and unpacks the new ones. Files a release
-   no longer has go away; nothing else is touched.
+   no longer has go away; nothing else is touched. With `FORTYTWO_SYNC_TEMPLATES` false, `templates/` is left as it
+   is and out of `.fortytwo/release.json`, so the integrity check doesn't check it either.
 4. **Open one pull request** on the branch `fortytwo/sync`, with the release notes in between. Its runs plan the
    change, and each apply waits for its reviewers after the merge.
 

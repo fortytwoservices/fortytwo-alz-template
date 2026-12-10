@@ -43,7 +43,8 @@ docs/                     design, setup, workflows and configuration
 
 ## What Fortytwo keeps up to date
 
-- **`.github/workflows/`, `.github/config/` and `launchpad/`** come from Fortytwo's releases. The customer repo's own `sync.yml` pulls
+- **`.github/workflows/`, `.github/config/`, `launchpad/` and `templates/`** (the landing zone template, unless
+  `fortytwo.sync_templates` is false) come from Fortytwo's releases. The customer repo's own `sync.yml` pulls
   each new release and offers it as a pull request. Fortytwo has no access to customer repos. Don't edit these
   files: the "Fortytwo synced files integrity check" workflow fails when they differ from the release.
 - **Fortytwo's Terraform modules**, which `platform/` and `vending/` call, are bumped by Dependabot.

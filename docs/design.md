@@ -14,8 +14,11 @@ Research behind it: "Replicating landing zone IaC to customers" (Fortytwo's inte
   repo only, a key for each customer), and opens a pull request with the new release.
   Fortytwo holds no write access to any customer. A compromised Fortytwo GitHub can publish a bad release but
   cannot reach into customer orgs; the customer's PR review, plan, and optional delay are the guard.
-- **What is synced:** `.github/workflows/`, `.github/config/` and `launchpad/` only. Everything else is a one-time copy at
-  onboarding and belongs to the customer afterwards.
+- **What is synced:** `.github/workflows/`, `.github/config/`, `launchpad/` and `templates/` (the landing zone
+  template) only. Everything else is a one-time copy at onboarding and belongs to the customer afterwards.
+- **The landing zone template's sync can be turned off** (`customer.yaml`: `fortytwo.sync_templates: false`), for a
+  customer who makes its own template. The sync then leaves `templates/` as it is, and the integrity check doesn't
+  check it.
 - **Module updates come from Dependabot** in the customer repo, which bumps the Fortytwo module refs in
   `platform/` and `vending/`.
 - **Credentials:** a sync App owned by the customer, created in their org at onboarding and installed on their repo
@@ -77,6 +80,9 @@ There is no naming module.
 - A customer whose convention differs gets different suffixes in `naming.tf`. Resource definitions stay the same.
 - A name that allows no hyphens drops them where it is set: `replace("st-...-${local.name_suffix[...]}", "-", "")`.
 - Vending finds platform's resources by name, so both `naming.tf` files must agree.
+- **Landing zones** follow the same convention, with `<workload>-<env>` as the suffix (`app1-dev`, `app1-dev-swc`), no
+  prefix. Vending makes the suffixes and passes them in `LANDINGZONE`; the landing zone repo's `naming.tf` picks one
+  the same way (`local.name_suffix[region]`).
 - Launchpad keeps its own names (`rg-42-launchpad`, `id-42-platform-apply`).
 
 ## 4. Landing zones
@@ -157,7 +163,15 @@ terraform/
   `...:environment:app1-dev-apply` → apply identity.
 - **Workflows, written by vending.** Callers live in the landing zone repo; the reusable `_tf-*` workflows are
   called from the customer's platform repo `@main` (same org; the platform repo allows access from the
-  organization's repositories).
+  organization's repositories). No App and no copy: every landing zone runs the platform repo's current workflows,
+  which change through the platform repo's sync pull request.
+  - Vending manages the caller files from `templates/landingzone/.github/workflows/`, and writes them again when
+    the template changes.
+  - Vending sets `RUNS_ON` on each landing zone repo.
+  - **The identities trust only the platform's workflows.** Vending sets each landing zone repo's OIDC subject to
+    include `job_workflow_ref`, and the federated credentials match it: the plan identity only in
+    `_tf-plan.yml@refs/heads/main` of the platform repo, the apply identity only in `_tf-apply.yml`. A workflow
+    written in the landing zone repo can't sign in as them.
   - Change to `environments/<env>/` only: that environment's workflow plans or applies.
   - Change to shared code: one collective workflow runs every environment in promotion order. Each environment
     must succeed before the next starts. The individual environment workflows don't trigger.
@@ -181,23 +195,26 @@ The reusable workflows take only the root folder and the environment name as inp
 `vars.*`.
 
 **What vending made, for the workload's Terraform.** On each landing zone environment (`-plan` and `-apply`), vending
-also sets `LANDINGZONE`: one JSON variable with everything the workload's code may need. It contains:
-- the subscription and region;
-- the naming values;
-- the resource IDs and names of the network's resource group, virtual network, subnets, NSGs and route table;
-- the address space, the subnets' prefixes and the DNS servers;
-- the hub;
-- vending's resource groups and the Entra groups;
+also sets `LANDINGZONE`: one JSON variable with what the workload's code needs. It holds names, not IDs:
+- the workload, environment, subscription and region;
+- the name suffixes (`app1-dev`, and with the region for each region) and `region_in_names`;
+- the names of the network's resource group, virtual network, and each subnet with its NSG and route table;
+- the Entra groups;
 - the tags.
 
-`_tf-plan.yml` and `_tf-apply.yml` pass it as `TF_VAR_landingzone`, and the landing zone repo's starter declares it as a
+`_tf-plan.yml` and `_tf-apply.yml` pass it as `TF_VAR_landingzone`, and the landing zone template declares it as a
 typed object (`templates/landingzone/terraform/variables.tf`). New keys are added as `optional()`.
+- **The template looks the network up by those names** (`network.tf`, data sources): the virtual network, subnets,
+  NSGs and route tables, with their IDs, address ranges, DNS servers and routes, as `local.network`. Its values are
+  always Azure's, even after vending changes the network. The plan identity reads its own subscription already.
+- **`naming.tf`** gives `local.name_suffix[region]`, for names written like the platform's.
 
 - **Why environment variables, not repository ones:** every environment has its own network.
 - **Why one JSON value, not one variable per fact:** GitHub stores variable names in upper case, while Terraform
   matches `TF_VAR_` names exactly. One typed object also keeps the contract in a single place.
-- **Vending writes nothing into the repo after it is made.** A change to `LANDINGZONE` doesn't start a run by
-  itself: the next run picks it up, or vending's apply can dispatch the repo's workflows.
+- **Vending writes only the caller workflows into the repo after it is made.** The Terraform is the team's own. A
+  change to `LANDINGZONE` doesn't start a run by itself: the next run picks it up, or vending's apply can dispatch
+  the repo's workflows.
 
 ## 7. Call home: deferred, design for it now
 
