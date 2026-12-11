@@ -64,9 +64,9 @@ the gateways, DNS. Platform has only prod, and `prod` is part of its names. Anot
 folder, plus its GitHub environments. `config/customer.yaml` keeps what all roots share.
 
 **Landing zone state lives in the management subscription,** away from the workloads and from platform's and
-vending's own state. Launchpad makes one resource group for it. Vending makes one storage account there for each
-landing zone (each `landingzones/<workload>/<workload>-<env>.yaml`), and gives that landing zone's identities their
-data roles on it. The account's name is the standard one, or a shorter one the landing zone's YAML gives when the
+vending's own state. Launchpad makes a resource group for it, `rg-landingzone-state-<prefix>-prod`. Vending makes one
+storage account there for each landing zone (each `landingzones/<workload>/<workload>-<env>.yaml`), holding that
+landing zone's one state file, and gives the landing zone's identities their data roles on it. The account's name is the standard one, or a shorter one the landing zone's YAML gives when the
 standard name is too long: Azure checks the name, Terraform doesn't.
 
 ### Naming
@@ -108,15 +108,16 @@ landingzones/
 | An NSG and a route table for each subnet | the same | `nsg-app-app1-dev`, `rt-app-app1-dev` |
 | Peering with the region's hub, both ways | both | `peer-app1-dev-hub`, `peer-hub-app1-dev` |
 | A rule collection in the hub's `landingzones` rule collection group | connectivity | `app1-dev` |
-| The plan and apply identities, with federated credentials locked to the platform's workflows | management (`rg-<prefix>-landingzones`) | `id-app1-dev-plan`, `id-app1-dev-apply` |
-| The state account: Entra ID only, versions and soft delete | the same | `st<prefix>app1dev`, or `state.storage_account` |
+| The plan and apply identities, with federated credentials locked to the platform's workflows | management (`rg-landingzone-identities-<prefix>-prod`) | `id-app1-dev-plan`, `id-app1-dev-apply` |
+| The state account: Entra ID only, versions and soft delete; one state file | management (`rg-landingzone-state-<prefix>-prod`) | `st<prefix>app1dev`, or `state.storage_account` |
 | The Entra groups (`rbac_entra_groups`), each with its role on the subscription | Entra ID | `grp-<prefix>-app1-dev-owner` |
 | The repo (once per workload), its caller workflows, `RUNS_ON` and OIDC subject template | GitHub | `app1` |
 | The environments `app1-dev-plan` and `app1-dev-apply` (main only, reviewers), their variables and `TFPLAN_PASSPHRASE` | GitHub | – |
 
 - **The identities and the state account live in the management subscription,** not the landing zone's: there, the
   landing zone's Owners could add a federated credential to the apply identity, and get round the lock to the
-  platform's workflows. Launchpad makes the resource group, `rg-<prefix>-landingzones`.
+  platform's workflows. Launchpad makes their two resource groups, one for identities and one for state accounts:
+  identities go when a landing zone is decommissioned, state accounts stay.
 - **The landing zone's identities:** plan, Reader on its subscription and Storage Blob Data Reader on its state
   account. Apply, Contributor and Role Based Access Control Administrator on its subscription, the latter with a
   condition that forbids assigning Owner, User Access Administrator and Role Based Access Control Administrator; and
