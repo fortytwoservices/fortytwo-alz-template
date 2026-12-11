@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.8.0...v0.9.0) (2026-12-11)
+
+
+### Features
+
+* vending plans on pull requests and applies on main ([84a2d4a](https://github.com/fortytwoservices/fortytwo-alz-template/commit/84a2d4af0ec03804fc97d14431f90eda74a0d4e8))
+* vending plans on pull requests and applies on main ([891cae1](https://github.com/fortytwoservices/fortytwo-alz-template/commit/891cae1842fd01f2c7434e5a19c7788e351be889))
+
 ## [0.8.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.7.0...v0.8.0) (2026-12-11)
 
 
