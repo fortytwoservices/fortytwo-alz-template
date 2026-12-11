@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.11.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.10.1...v0.11.0) (2026-12-11)
+
+
+### Features
+
+* landing zone repo names, teams and the deploy App's slug ([75666fd](https://github.com/fortytwoservices/fortytwo-alz-template/commit/75666fd008298f5d4bb0feaf0ae6afcb1d446e07))
+* landing zone repo names, teams and the deploy App's slug ([c049858](https://github.com/fortytwoservices/fortytwo-alz-template/commit/c04985835dea1ef46d500172811518b63433af87))
+
 ## [0.10.1](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.10.0...v0.10.1) (2026-12-11)
 
 
