@@ -588,6 +588,17 @@ runner_labels=$(yaml_value github.runner_labels)
 runner_yaml=""
 [[ -n $runner_labels ]] && runner_yaml="
   runner_labels: $runner_labels"
+for key in landingzone_repository_prefix landingzone_repository_suffix; do
+  value=$(yaml_value "github.$key")
+  [[ -n $value ]] && runner_yaml="$runner_yaml
+  $key: $value"
+done
+region_in_names=$(yaml_value naming.region_in_names)
+naming_yaml=""
+[[ -n $region_in_names ]] && naming_yaml="
+naming:
+  region_in_names: $region_in_names          # true for a customer in more than one region
+"
 sync_templates=$(yaml_value fortytwo.sync_templates)
 fortytwo_yaml=""
 [[ -n $sync_templates ]] && fortytwo_yaml="
@@ -611,7 +622,7 @@ prefix: $(printf '%-26s' "\"$prefix\"")# the customer's code in every name (quot
 tenant_id: $tenant_id
 primary_region: $region
 top_management_group: "$top_name"   # display name, made by launchpad/prepare.sh; its ID: the same, - for spaces
-
+${naming_yaml}
 subscriptions:
   management: $(lower "$sub_management")
   connectivity: $(lower "$sub_connectivity")

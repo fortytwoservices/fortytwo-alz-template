@@ -1,0 +1,3 @@
+# Who works in app1's repo (docs/configuration.md). GitHub logins.
+owners: []          # team app1-infrastructure-owners: maintain; may merge without the review; default apply reviewers
+contributors: []    # team app1-infrastructure-contributors: write
