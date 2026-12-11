@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.8.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.7.0...v0.8.0) (2026-12-11)
+
+
+### Features
+
+* landing zone template synced (optional), with network lookups and naming ([7df79c4](https://github.com/fortytwoservices/fortytwo-alz-template/commit/7df79c4a9008eb33695d91ce9799519b4d812add))
+* launchpad prepares vending's landing zones; the approved vending design ([e6e7db5](https://github.com/fortytwoservices/fortytwo-alz-template/commit/e6e7db568dbffd8733b9c0455a7e1ab526ae14f8))
+* launchpad prepares vending's landing zones; the approved vending design ([8a8f927](https://github.com/fortytwoservices/fortytwo-alz-template/commit/8a8f9270f0dfb22a67f3c3f9ecdc2f040206e150))
+* sync the landing zone template, optionally ([d123a0f](https://github.com/fortytwoservices/fortytwo-alz-template/commit/d123a0fb755e51cc05a1f06d26cdac77c54ceff1))
+* the landing zone template looks up its network and names like the platform ([4c584c0](https://github.com/fortytwoservices/fortytwo-alz-template/commit/4c584c0aa8996e3045962642cf8217fbf458203a))
+
 ## [0.7.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.6.1...v0.7.0) (2026-12-10)
 
 
