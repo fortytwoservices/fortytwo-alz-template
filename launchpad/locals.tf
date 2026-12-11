@@ -42,7 +42,10 @@ locals {
     location        = try(local.customer.launchpad.location, local.region)
   }
   resource_group_id = "${local.management}/resourceGroups/${local.launchpad.resource_group}"
-  storage_id        = "${local.resource_group_id}/providers/Microsoft.Storage/storageAccounts/${local.launchpad.storage_account}"
+
+  # The landing zones' state accounts and identities, made by vending (landingzones.tf).
+  landingzones_resource_group = try(local.customer.launchpad.landingzones_resource_group, "rg-${local.prefix}-landingzones")
+  storage_id                  = "${local.resource_group_id}/providers/Microsoft.Storage/storageAccounts/${local.launchpad.storage_account}"
 
   # Three roots, each with a plan identity (read only, any branch) and an apply identity (main, after review), and a
   # GitHub environment for each, of the same name: launchpad-plan, launchpad-apply, platform-plan and so on.

@@ -97,32 +97,53 @@ landingzones/
 - The folder name is the workload. It produces one landing zone repo, `app1`.
 - The environment name is the file name without the folder prefix. A file whose prefix doesn't match its
   folder is refused.
-- **Vending creates and manages everything that belongs to a landing zone.** For each workload:
-  - the landing zone repo, created from the folder name.
+- **Vending creates and manages everything that belongs to a landing zone.** It never creates subscriptions: the
+  customer makes them under their own billing, and a person moves each into `<top>-unused-subscriptions` and names it
+  in the file (`subscription_id`).
 
-  For each environment:
-  - the subscription named in the file (`subscription_id`). Vending never creates subscriptions: the customer makes
-    them under their own billing, and a person moves each into `<top>-unused-subscriptions`. Vending moves it from
-    there into the landing zone's management group, by its archetype;
-  - the caller workflow in the landing zone repo;
-  - the GitHub environments `<workload>-<env>-plan` and `<workload>-<env>-apply`;
-  - their environment variables;
-  - the Azure identities for plan and apply, with federated credentials that trust only their own GitHub
-    environment;
-  - its own Entra groups, one for each key under `rbac_entra_groups` (`owner`, `contributor`, `reader`), each with
-    that role on the landing zone's subscription, the members listed under it, and the landing zone's `owner` as
-    the group's owner;
-  - the spoke network: VNet, subnets, NSGs, a route table for each subnet, and its peering to the hub;
-  - its firewall rules: a rule collection group of its own in the hub's firewall policy.
+| What | Where | Name (`app1-dev`) |
+|---|---|---|
+| The subscription, moved into its archetype's management group (`corp`, `online`, `sandbox`); resource providers registered | – | – |
+| The network's resource group, the VNet (DNS servers: the hub's resolver), the subnets | landing zone subscription | `rg-network-app1-dev`, `vnet-app1-dev`, `snet-app-app1-dev` |
+| An NSG and a route table for each subnet | the same | `nsg-app-app1-dev`, `rt-app-app1-dev` |
+| Peering with the region's hub, both ways | both | `peer-app1-dev-hub`, `peer-hub-app1-dev` |
+| A rule collection in the hub's `landingzones` rule collection group | connectivity | `app1-dev` |
+| The plan and apply identities, with federated credentials locked to the platform's workflows | management (`rg-<prefix>-landingzones`) | `id-app1-dev-plan`, `id-app1-dev-apply` |
+| The state account: Entra ID only, versions and soft delete | the same | `st<prefix>app1dev`, or `state.storage_account` |
+| The Entra groups (`rbac_entra_groups`), each with its role on the subscription | Entra ID | `grp-<prefix>-app1-dev-owner` |
+| The repo (once per workload), its caller workflows, `RUNS_ON` and OIDC subject template | GitHub | `app1` |
+| The environments `app1-dev-plan` and `app1-dev-apply` (main only, reviewers), their variables and `TFPLAN_PASSPHRASE` | GitHub | – |
 
-**Internet access.** Each landing zone's file has `internet`, optional, true by default.
+- **The identities and the state account live in the management subscription,** not the landing zone's: there, the
+  landing zone's Owners could add a federated credential to the apply identity, and get round the lock to the
+  platform's workflows. Launchpad makes the resource group, `rg-<prefix>-landingzones`.
+- **The landing zone's identities:** plan, Reader on its subscription and Storage Blob Data Reader on its state
+  account. Apply, Contributor and Role Based Access Control Administrator on its subscription, the latter with a
+  condition that forbids assigning Owner, User Access Administrator and Role Based Access Control Administrator; and
+  Storage Blob Data Contributor on its state account.
+- **Addresses are fixed in each file** (`network.address_space`, and each subnet's `address_prefix`). Vending's plan
+  refuses an address space outside its hub's `routing_supernet`, one that overlaps another landing zone or the hub,
+  and a subnet outside its address space.
+- **Sandboxes** are isolated, as ALZ intends: no peering, no route tables, no firewall rules; the internet directly.
+- **Taking a landing zone away is two steps.** First `decommission: true` in its file: vending removes the network,
+  peering, firewall rules, identities, groups and GitHub environments, and moves the subscription into
+  `<top>-decommissioned`. The state account stays. Only then may the file be deleted; vending refuses to delete a
+  landing zone in one step. When a workload's last landing zone goes, its repo is archived, not deleted.
+- **Private Link DNS:** in `corp`, ALZ's policy registers private endpoints in the central zones. `online` and
+  `sandbox` get no registration and no rights on the central zones; that can be added later.
+- **One state for all landing zones** (vending's). A broken file blocks the rest until it is fixed.
+- **Built with** `Azure/avm-ptn-alz-sub-vending` (subscription placement, resource providers, network, peering) and
+  `azapi` in the root (identities, state, firewall rules, roles), the `azuread` provider (groups) and `github`.
+
+**Internet access.** Each landing zone's file has `internet_access`, optional, true by default.
 - Every subnet has a route table of its own, so a route added later for one subnet never affects another. Each has
-  a default route (`0.0.0.0/0`) to the hub's firewall, with gateway route propagation off, whatever `internet` says.
-  Without it, traffic could leave the spoke without passing the firewall.
-- `internet: true` adds an application rule to the landing zone's rule collection group: HTTP and HTTPS to any name,
-  from the landing zone's address space. Other ports are rules of its own.
+  a default route (`0.0.0.0/0`) to the hub's firewall, with gateway route propagation off, whatever
+  `internet_access` says. Without it, traffic could leave the spoke without passing the firewall. A subnet's
+  `routes` add to it.
+- `internet_access: true` adds an application rule to the landing zone's rule collection: HTTP and HTTPS to any name,
+  from the landing zone's address space. Other ports are rules of its own (`firewall:`).
 - The platform's rules (`platform/tfvars/prod/`: Windows Update, Azure Monitor, Windows activation) apply to every
-  landing zone, with or without internet.
+  landing zone, with or without internet access.
 
 **The network is vending's code, not the landing zone's.** Vending manages the spoke network, the route tables, the
 peering and the firewall rules; the landing zone repo's Terraform doesn't manage them. There are no custom
@@ -130,9 +151,11 @@ restrictions: the landing zone's Entra groups keep Owner, Contributor and Reader
 the network by hand is decided by who gets which group; someone who shouldn't gets Reader, and changes go through
 code. Without access to the platform repo, nobody changes the network through code.
 
-**Firewall rule priorities.** In each hub's policy, rule collection groups 100 to 999 are the platform's (`platform`),
-1000 and up the landing zones', one each, written by vending. Azure takes one change to a policy at a time, so every
-group retries while another is written.
+**Firewall rules.** In each hub's policy, the platform has the rule collection group `platform` (priority 100). The
+landing zones share one group, `landingzones` (priority 1000), with a rule collection for each landing zone, whose
+source is always the landing zone's address space. One group, because a policy holds at most 90 rule collection
+groups and a group up to 2 MB of rules. Azure takes one change to a policy at a time, so every group retries while
+another is written.
 
 ## 5. Landing zone repo (`app1`)
 
@@ -175,7 +198,8 @@ terraform/
   - Change to `environments/<env>/` only: that environment's workflow plans or applies.
   - Change to shared code: one collective workflow runs every environment in promotion order. Each environment
     must succeed before the next starts. The individual environment workflows don't trigger.
-  - Promotion order: (open, see section 8).
+  - Promotion order: dev, test, qa, stage, prod, then any other environment by name. A file's `order:` (a number)
+    overrides it.
 
 ## 6. GitHub environment variables
 
@@ -268,7 +292,7 @@ population plan was kept outside this repo.
 
 | mlz-core today | New home | Module choices kept |
 |---|---|---|
-| `bootstrap/terraform`: state account, pipeline identities, GitHub environments and variables, hub-peering custom role | `launchpad/` | azapi and the GitHub provider directly. The top management group becomes the manual step 3. mlz-core's self-hosted runners are not carried over: every job runs on GitHub-hosted runners. |
+| `bootstrap/terraform`: state account, pipeline identities, GitHub environments and variables, hub-peering custom role (now landing zone network) | `launchpad/` | azapi and the GitHub provider directly. The top management group becomes the manual step 3. mlz-core's self-hosted runners are not carried over: every job runs on GitHub-hosted runners. |
 | `governance/terraform`: management group hierarchy, ALZ policies, management resources | `platform/` | `Azure/avm-ptn-alz/azurerm` 0.22.0 with the ALZ library refs and the custom lib (`governance/lib/`); `az-tf-mlz-management` v0.2.0 |
 | `platform/terraform`: hubs | `platform/` | `az-tf-mlz-connectivity-hub` v0.1.0 |
 | `platform/networks/terraform`: management and identity networks | `platform/` | AVM `avm-res-network-virtualnetwork` (and its peering submodule) and `az-tf-mlz-route-table` v0.1.1, called from the root. No platform-network module repo. |
@@ -290,7 +314,7 @@ Terraform runs. Here, Terraform reads the YAML itself (`yamldecode`). The Python
 | Checks with readable errors | Variable `validation` blocks, plus `check` blocks and preconditions |
 | Naming | `naming.tf`'s suffixes, names written out in each resource (section 3) |
 | Names recorded once and then kept (`names.yaml`), so a template change never renames resources | Gone: the convention is fixed when the project starts, in `naming.tf` |
-| IP allocator (`ip-plan.yaml`, committed by the pipeline) | Open: fixed address ranges in each landing zone's YAML, or Azure Virtual Network Manager IP address pools (verify availability and provider support) |
+| IP allocator (`ip-plan.yaml`, committed by the pipeline) | Fixed address ranges in each landing zone's YAML, checked by vending's plan (section 4) |
 | Contracts between roles (`_generated/*.yaml` by pull request) | Gone. Platform and vending share a repo: vending finds platform's resources with data sources, by their names. It doesn't read platform's state, which would need access to it. |
 | Values for the workload repo (`mlz.auto.tfvars.json`) | The GitHub environment variable `LANDINGZONE` (JSON) on each landing zone environment, which the pipeline passes as `var.landingzone` (section 6). |
 
@@ -310,15 +334,7 @@ exactly the reviewed changes. Details: `workflows.md`.
 
 ## 9. Open items
 
-- **IP allocation without Python:** fixed ranges in the YAML, or Azure Virtual Network Manager IP address pools.
-
-- **Promotion order** for the collective workflow: an explicit key in each environment file, or a default
-  order by name.
-- **Vending state:** one state for all landing zones, or one per landing zone or environment. This sets the blast
-  radius and who approves what.
 - **Owner group:** standing Owner, or eligible through PIM (needs Entra ID P2), given that changes go through code.
-- **Apply identity's role:** Contributor plus Role Based Access Control Administrator with a condition that
-  limits which roles it may assign, rather than Owner.
 - **GitHub Apps:** one App for sync (platform repo: contents, pull requests, workflows) and a separate one for
   vending (create repos, administration, environments, variables, workflow files), for least privilege.
 - **Graph permissions** for vending's identities, granted by hand in setup, so launchpad needs no rights in Entra:

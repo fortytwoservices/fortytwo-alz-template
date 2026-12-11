@@ -22,3 +22,8 @@ output "state" {
     containers      = { for root, container in azapi_resource.container : root => container.name }
   }
 }
+
+output "landingzones_resource_group" {
+  description = "Where vending makes the landing zones' state accounts and identities."
+  value       = azapi_resource.landingzones.name
+}
