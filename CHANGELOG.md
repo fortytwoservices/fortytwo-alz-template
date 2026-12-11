@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.1](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.10.0...v0.10.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **launchpad:** vending-apply's Graph permissions for making groups ([e8d1a6e](https://github.com/fortytwoservices/fortytwo-alz-template/commit/e8d1a6eea35cfda7cf8f4878df828418e8c36dd5))
+* **launchpad:** vending-apply's Graph permissions for making groups ([ae8aa4e](https://github.com/fortytwoservices/fortytwo-alz-template/commit/ae8aa4e0eddd6b6b7258a38e00ca6ab343b42caa))
+
 ## [0.10.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.9.0...v0.10.0) (2026-12-11)
 
 
