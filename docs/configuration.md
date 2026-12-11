@@ -61,7 +61,7 @@ github:
 | Key | Required | Meaning |
 |---|---|---|
 | `subscription_id` | yes | The landing zone's subscription. The customer makes it under their own billing, and a person moves it into `<top>-unused-subscriptions` before the file is merged. Vending moves it into the archetype's management group. Vending never creates or cancels a subscription |
-| `rename_subscription` | no | true: vending renames the subscription to the landing zone's name, `<workload>-<env>`. false: it keeps its own. Default true. Vending tags it either way, keeping the customer's own tags |
+| `rename_subscription` | no | true: vending renames the subscription to `lz-<workload>-<env>`. false: it keeps its own. Default true. Vending tags it either way, keeping the customer's own tags |
 | `owner` | yes | A user's UPN: the `Owner` tag, and the owner of the landing zone's Entra groups |
 | `archetype` | yes | `corp`, `online` or `sandbox`: the management group, and so the policies. A sandbox is isolated: no peering, no route tables, no firewall rules |
 | `region` | yes | One of the platform's hubs (`platform/tfvars/prod/`: `hubs`) |

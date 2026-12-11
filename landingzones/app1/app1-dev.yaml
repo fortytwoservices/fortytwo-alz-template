@@ -7,7 +7,7 @@ subscription_id: 00000000-0000-0000-0000-000000000011
 owner: app1-lead@fortytwo.example   # a user (UPN): the Owner tag, and owner of this landing zone's Entra groups
 archetype: corp                     # corp, online or sandbox
 region: swedencentral               # one of the platform's hubs
-# rename_subscription: false        # keep the subscription's own name (default: renamed to app1-<env>)
+# rename_subscription: false        # keep the subscription's own name (default: renamed to lz-app1-<env>)
 
 # The spoke: inside the hub's routing_supernet, overlapping nothing else. Azure keeps 5 addresses in every subnet.
 # Each subnet gets its own NSG and route table, with the default route to the hub's firewall.
