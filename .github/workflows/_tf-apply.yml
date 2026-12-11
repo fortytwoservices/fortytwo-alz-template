@@ -141,6 +141,9 @@ jobs:
       - name: Terraform - Apply
         env:
           GITHUB_TOKEN: ${{ steps.app.outputs.token }}
+          # The deploy App's slug: vending lets it past the landing zone repos' rulesets, to write their workflow files.
+          # Roots that don't declare the variable ignore it.
+          TF_VAR_github_app_slug: ${{ steps.app.outputs.app-slug }}
           GITHUB_OWNER: ${{ github.repository_owner }}
         run: terraform apply -input=false tfplan
 

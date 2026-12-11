@@ -20,15 +20,17 @@ Read by launchpad, platform and vending. A key added in a later release must be 
 | `github.reviewers` | on Enterprise | `teams` (slugs) and `users` (logins) who approve each apply. They need access to the repo |
 | `github.required_approvals` | no | Approvals a pull request to `main` needs. Default 1 |
 | `github.admins_bypass` | no | Repository admins may merge without those approvals. Default false |
+| `github.landingzone_repository_prefix`, `github.landingzone_repository_suffix` | no | The landing zone repos' names: `<prefix>-<workload>-<suffix>`. No prefix by default; the suffix is `infrastructure` by default. With prefix `alz`: `alz-app1-infrastructure` |
 | `github.runner_labels` | no | The runner labels every workflow runs on: a job runs on a runner that has all of them, for example `[self-hosted, linux, azure]`. Default `[ubuntu-latest]`, GitHub's hosted runners. Launchpad sets it as `RUNS_ON` |
 | `fortytwo.sync_templates` | no | false: the landing zone template (`templates/`) is the customer's own, and the Fortytwo sync leaves it alone. Default true. Launchpad sets it as `FORTYTWO_SYNC_TEMPLATES` |
 | `launchpad` | no | `resource_group`, `storage_account` and `location` of what setup steps 4 and 5 made. Default `rg-<prefix>-launchpad`, `st<prefix>launchpadprod`, `primary_region`. `landingzone_identities_resource_group` and `landingzone_state_resource_group`: where vending makes the landing zones' identities and state accounts, default `rg-landingzone-identities-<prefix>-prod` and `rg-landingzone-state-<prefix>-prod` |
 
 ## `landingzones/<workload>/<workload>-<env>.yaml`
 
-- **One folder per workload**, which vending turns into one repo, named after the folder.
+- **One folder per workload**, which vending turns into one repo, `[<prefix>-]<workload>-<suffix>` (`customer.yaml`).
 - **One file per environment.** The environment's name is the file name without `<workload>-`. A file whose name
   doesn't start with its folder's name is refused.
+- **One optional file for the repo's people**, `<workload>-github-users.yaml` (below).
 - **Each file is one landing zone** (`design.md`, section 4, lists what vending makes for it).
 
 ```yaml
@@ -71,7 +73,7 @@ github:
 | `internet_access` | no | HTTP and HTTPS to any name, through the hub's firewall. Default true |
 | `firewall.application`, `firewall.network` | no | This landing zone's own rules, by name, as the platform's `firewall_rules` but without `from`: the source is always the address space |
 | `rbac_entra_groups` | no | The landing zone's own Entra groups (below) |
-| `github.reviewers` | on Enterprise | `teams` (slugs) and `users` (logins) who approve this environment's applies |
+| `github.reviewers` | no | `teams` (slugs) and `users` (logins) who approve this environment's applies. Default: the `owners` in `<workload>-github-users.yaml` |
 | `state.storage_account` | no | The state account's name, when the standard one (`st<prefix><workload><env>`) is too long. Azure checks it |
 | `order` | no | A number: where this environment runs in the all-environments workflow. Default: dev, test, qa, stage, prod, then the rest by name |
 | `decommission` | no | true: vending takes the landing zone away and moves the subscription into `<top>-decommissioned`, keeping the state account. Only then may the file be deleted |
@@ -84,5 +86,30 @@ github:
 - **Under each key, its members:** users by UPN, or groups and service principals by object ID. An empty list makes
   the group with no members.
 - **Owners of each group:** the landing zone's `owner`, and vending's apply identity, which created it and keeps it.
+
+## `landingzones/<workload>/<workload>-github-users.yaml`
+
+Who works in the workload's repo: vending adds them to it directly, as collaborators. Optional: without it, the repo
+has no collaborators of its own, and only what the organization gives everyone.
+
+```yaml
+owners: [octocat]
+contributors: [hubot, monalisa]
+```
+
+| Key | Meaning |
+|---|---|
+| `owners` | GitHub logins with maintain on the repo. They may merge a pull request without the review. When an environment names no `github.reviewers`, they approve its applies |
+| `contributors` | GitHub logins with write on the repo |
+
+Collaborators, not teams: making teams would need the deploy App to have write on the organization's members, which
+reaches every team, and so every repo, in the organization.
+
+**The repo, as vending makes it:**
+- **Visibility:** internal on GitHub Enterprise (`github.plan: enterprise`), so every member of the enterprise can read
+  it; private on GitHub Team.
+- **`main`** takes changes only through pull requests: no direct pushes, no force pushes, no deletion. A pull request
+  needs one approval from someone other than the author and the last pusher; only approvals from people with write
+  count. Maintainers (`owners`) may merge without it. Vending's App may write to `main` directly: it writes the caller workflows.
 
 See `landingzones/app1/` for an example.

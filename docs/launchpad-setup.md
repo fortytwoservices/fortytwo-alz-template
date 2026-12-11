@@ -63,8 +63,19 @@ launchpad's `TFPLAN_PASSPHRASE`. Launchpad never manages those.
 `launchpad-apply` is the most powerful identity in the setup: Owner of the whole hierarchy. Its GitHub environment
 must allow `main` only and require a reviewer.
 
-Vending uses the same deploy App to make the landing zone repos. It also needs Contents and Workflows (write), for the
-files it writes into them, and Actions (write), to set each repo's OIDC subject template. Give the App all of these permissions when you create it.
+Vending uses the same deploy App to make the landing zone repos. It also needs, on top of the table above:
+
+| Permission | Level | Why |
+|---|---|---|
+| Repository: Contents | Read and write | Writes the starter files and the caller workflows into a new repo |
+| Repository: Workflows | Read and write | The same, for the files under `.github/workflows/` |
+| Repository: Actions | Read and write | Sets each repo's OIDC subject template, so the landing zone's identities trust only the platform's workflows |
+
+Organization: Members stays **read**: it finds the teams named as apply reviewers. Vending adds people to a landing zone
+repo as collaborators, not through teams, so the App can't change any team, and through one any other repo.
+
+Keep the App on **selected repositories**: the platform repo and the landing zone repos. On all of them it could
+administer every repo in the organization. A repo the App creates is added to its selection. Give the App all of these permissions when you create it.
 
 **Vending's Graph permissions**, granted by `prepare.sh` with a person's rights, never by launchpad. The vending
 identities are made by the script for this, so they have these rights from the start, and launchpad imports them.
