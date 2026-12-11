@@ -111,7 +111,7 @@ landingzones/
 | The plan and apply identities, with federated credentials locked to the platform's workflows | management (`rg-landingzone-identities-<prefix>-prod`) | `id-app1-dev-plan`, `id-app1-dev-apply` |
 | The state account: Entra ID only, versions and soft delete; one state file | management (`rg-landingzone-state-<prefix>-prod`) | `st<prefix>app1dev`, or `state.storage_account` |
 | The Entra groups (`rbac_entra_groups`), each with its role on the subscription | Entra ID | `grp-<prefix>-app1-dev-owner` |
-| The repo (once per workload), its owners and contributors teams, its `main` ruleset, its caller workflows, `RUNS_ON` and OIDC subject template | GitHub | `app1-infrastructure`, `app1-infrastructure-owners` |
+| The repo (once per workload), its collaborators (`<workload>-github-users.yaml`), its `main` ruleset, its caller workflows, `RUNS_ON` and OIDC subject template | GitHub | `app1-infrastructure` |
 | The environments `app1-dev-plan` and `app1-dev-apply` (main only, reviewers), their variables and `TFPLAN_PASSPHRASE` | GitHub | – |
 
 - **The identities and the state account live in the management subscription,** not the landing zone's: there, the
