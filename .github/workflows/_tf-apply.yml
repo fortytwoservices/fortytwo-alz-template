@@ -41,6 +41,7 @@ on:
         description: >-
           States other roots will use, as <container>/<key> separated by spaces, in this environment's state account.
           After the apply, each that is missing is written empty, so that root's read-only plan identity can start.
+          A root can also list states in other accounts in its output seed_states, as <account>/<container>/<key>.
         required: false
         type: string
         default: ""
@@ -144,40 +145,52 @@ jobs:
         run: terraform apply -input=false tfplan
 
       # Terraform's backend writes an empty state the first time it meets a key, which a plan identity, read-only,
-      # may not do. So the root that makes another root's state container writes its first, empty state.
+      # may not do. So the root that makes another root's state container writes its first, empty state: the input
+      # seed_states, in this environment's account, and the root's output seed_states, in any account (vending: each
+      # landing zone's).
       - name: State - Seed empty states
-        if: inputs.seed_states != ''
         env:
           SEED_STATES: ${{ inputs.seed_states }}
           TFSTATE_STORAGE_ACCOUNT: ${{ vars.TFSTATE_STORAGE_ACCOUNT }}
         run: |
+          items=()
+          for item in $SEED_STATES; do items+=("$TFSTATE_STORAGE_ACCOUNT/$item"); done
+          if output=$(terraform output -json seed_states 2>/dev/null); then
+            while IFS= read -r listed; do items+=("$listed"); done < <(jq -r '.[]' <<< "$output")
+          fi
+          if [[ ${#items[@]} -eq 0 ]]; then
+            echo "No states to seed."
+            exit 0
+          fi
           token=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange" | jq -r .value)
           az login --service-principal --username "$ARM_CLIENT_ID" --tenant "$ARM_TENANT_ID" \
             --federated-token "$token" --allow-no-subscriptions --output none
           version=$(terraform version -json | jq -r .terraform_version)
-          for item in $SEED_STATES; do
-            container=${item%%/*}
-            key=${item#*/}
-            blob=(--auth-mode login --account-name "$TFSTATE_STORAGE_ACCOUNT" --container-name "$container" --name "$key" --only-show-errors)
+          for item in "${items[@]}"; do
+            account=${item%%/*}
+            rest=${item#*/}
+            container=${rest%%/*}
+            key=${rest#*/}
+            blob=(--auth-mode login --account-name "$account" --container-name "$container" --name "$key" --only-show-errors)
             exists=""
             for try in $(seq 1 20); do # a container the apply just made, or a new role, may take a minute
               exists=$(az storage blob exists "${blob[@]}" --query exists -o tsv 2>/dev/null) && break
               sleep 15
             done
             if [[ -z $exists ]]; then
-              echo "::error::Can't read $container/$key in $TFSTATE_STORAGE_ACCOUNT."
+              echo "::error::Can't read $container/$key in $account."
               exit 1
             fi
             if [[ $exists == true ]]; then
-              echo "$container/$key: exists"
+              echo "$account/$container/$key: exists"
               continue
             fi
             jq -n --arg version "$version" --arg lineage "$(cat /proc/sys/kernel/random/uuid 2>/dev/null || uuidgen | tr '[:upper:]' '[:lower:]')" \
               '{version: 4, terraform_version: $version, serial: 0, lineage: $lineage, outputs: {}, resources: [], check_results: null}' \
               > "$RUNNER_TEMP/empty.tfstate"
             az storage blob upload "${blob[@]}" --file "$RUNNER_TEMP/empty.tfstate" --overwrite false --output none
-            echo "$container/$key: written, empty"
+            echo "$account/$container/$key: written, empty"
           done
 
       # Call home (docs/design.md, "Call home"): deferred. The status report to Fortytwo goes here, as the last step.
