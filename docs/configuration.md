@@ -22,7 +22,7 @@ Read by launchpad, platform and vending. A key added in a later release must be 
 | `github.admins_bypass` | no | Repository admins may merge without those approvals. Default false |
 | `github.runner_labels` | no | The runner labels every workflow runs on: a job runs on a runner that has all of them, for example `[self-hosted, linux, azure]`. Default `[ubuntu-latest]`, GitHub's hosted runners. Launchpad sets it as `RUNS_ON` |
 | `fortytwo.sync_templates` | no | false: the landing zone template (`templates/`) is the customer's own, and the Fortytwo sync leaves it alone. Default true. Launchpad sets it as `FORTYTWO_SYNC_TEMPLATES` |
-| `launchpad` | no | `resource_group`, `storage_account` and `location` of what setup steps 4 and 5 made. Default `rg-<prefix>-launchpad`, `st<prefix>launchpadprod`, `primary_region`. `landingzones_resource_group`: where vending makes the landing zones' state accounts and identities, default `rg-<prefix>-landingzones` |
+| `launchpad` | no | `resource_group`, `storage_account` and `location` of what setup steps 4 and 5 made. Default `rg-<prefix>-launchpad`, `st<prefix>launchpadprod`, `primary_region`. `landingzone_identities_resource_group` and `landingzone_state_resource_group`: where vending makes the landing zones' identities and state accounts, default `rg-landingzone-identities-<prefix>-prod` and `rg-landingzone-state-<prefix>-prod` |
 
 ## `landingzones/<workload>/<workload>-<env>.yaml`
 

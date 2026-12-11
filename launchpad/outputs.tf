@@ -23,7 +23,10 @@ output "state" {
   }
 }
 
-output "landingzones_resource_group" {
-  description = "Where vending makes the landing zones' state accounts and identities."
-  value       = azapi_resource.landingzones.name
+output "landingzone_resource_groups" {
+  description = "Where vending makes the landing zones' identities and state accounts."
+  value = {
+    identities = azapi_resource.landingzone_identities.name
+    state      = azapi_resource.landingzone_state.name
+  }
 }

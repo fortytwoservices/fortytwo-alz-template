@@ -35,14 +35,16 @@ locals {
       "vending-plan/top-group"            = { identity = "vending-plan", role = local.builtin.reader, scope = local.top_group }
       "vending-apply/top-group"           = { identity = "vending-apply", role = local.builtin.reader, scope = local.top_group }
       "vending-apply/landingzone-network" = { identity = "vending-apply", role = azapi_resource.landingzone_network.id, scope = local.connectivity }
-      # The landing zones' state accounts and identities (landingzones.tf).
-      "vending-apply/landingzones"            = { identity = "vending-apply", role = local.builtin.contributor, scope = azapi_resource.landingzones.id }
-      "vending-apply/landingzones-blob-roles" = { identity = "vending-apply", role = local.builtin.rbac_administrator, scope = azapi_resource.landingzones.id, condition = local.blob_roles_only }
-      "vending-apply/landingzones-state"      = { identity = "vending-apply", role = local.builtin.storage_blob_contributor, scope = azapi_resource.landingzones.id }
-      "platform-plan/state"                   = { identity = "platform-plan", role = local.builtin.storage_blob_reader, scope = azapi_resource.container["platform"].id }
-      "platform-apply/state"                  = { identity = "platform-apply", role = local.builtin.storage_blob_contributor, scope = azapi_resource.container["platform"].id }
-      "vending-plan/state"                    = { identity = "vending-plan", role = local.builtin.storage_blob_reader, scope = azapi_resource.container["vending"].id }
-      "vending-apply/state"                   = { identity = "vending-apply", role = local.builtin.storage_blob_contributor, scope = azapi_resource.container["vending"].id }
+      # The landing zones' identities and state accounts (landingzones.tf). Blob data: vending writes each landing
+      # zone's first, empty state, which its plan identity can't.
+      "vending-apply/landingzone-identities"       = { identity = "vending-apply", role = local.builtin.contributor, scope = azapi_resource.landingzone_identities.id }
+      "vending-apply/landingzone-state"            = { identity = "vending-apply", role = local.builtin.contributor, scope = azapi_resource.landingzone_state.id }
+      "vending-apply/landingzone-state-blob-roles" = { identity = "vending-apply", role = local.builtin.rbac_administrator, scope = azapi_resource.landingzone_state.id, condition = local.blob_roles_only }
+      "vending-apply/landingzone-state-data"       = { identity = "vending-apply", role = local.builtin.storage_blob_contributor, scope = azapi_resource.landingzone_state.id }
+      "platform-plan/state"                        = { identity = "platform-plan", role = local.builtin.storage_blob_reader, scope = azapi_resource.container["platform"].id }
+      "platform-apply/state"                       = { identity = "platform-apply", role = local.builtin.storage_blob_contributor, scope = azapi_resource.container["platform"].id }
+      "vending-plan/state"                         = { identity = "vending-plan", role = local.builtin.storage_blob_reader, scope = azapi_resource.container["vending"].id }
+      "vending-apply/state"                        = { identity = "vending-apply", role = local.builtin.storage_blob_contributor, scope = azapi_resource.container["vending"].id }
     },
   )
 }
