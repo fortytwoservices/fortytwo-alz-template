@@ -8,8 +8,8 @@ and a combined caller that runs environments in order. Every action is pinned to
 | Workflow | Synced | Runs when | Does |
 |---|---|---|---|
 | `launchpad.yml` | yes | `launchpad/**`, `config/**` changes; by hand. Only once `GH_APP_CLIENT_ID` is set | Plans the launchpad root, and applies it on `main` |
-| `platform.yml` | yes | `platform/**`, `config/**`, `landingzones/**`, `.terraform-version` changes; by hand | The same for platform (settings from `platform/tfvars/prod/`), once `LAUNCHPAD_READY` is set |
-| `vending.yml` | yes | by hand only, for now (its triggers are commented out until vending is built) | The same for vending, once `LAUNCHPAD_READY` is set |
+| `platform.yml` | yes | `platform/**`, `config/**`, `.terraform-version` changes; by hand | The same for platform (settings from `platform/tfvars/prod/`), once `LAUNCHPAD_READY` is set |
+| `vending.yml` | yes | `vending/**`, `config/**`, `landingzones/**`, `templates/landingzone/**`, `.terraform-version` changes; by hand | The same for vending, once `LAUNCHPAD_READY` is set |
 | `_tf-plan.yml` | yes | called | Format, init, validate, and plan with `-detailed-exitcode`. Comments the plan on the pull request and writes it to the run page. On `main`, when an apply is wanted, keeps the plan as a GPG-encrypted artifact |
 | `_tf-apply.yml` | yes | called | Applies exactly that plan file, on `main`, in the apply environment. With `seed_states`, then writes an empty state for each listed state that is missing (launchpad: platform's and vending's) |
 | `sync.yml` | yes | weekdays; by hand | Offers the newest Fortytwo release as a pull request (below) |
@@ -98,6 +98,10 @@ so the sync uses two GitHub Apps:
 2. **Verify the archive.** It downloads the release archive and checks with `gh attestation verify` that Fortytwo's
    `release.yml` built it. It also checks that the archive holds only workflows, `.github/config/`, `launchpad/`,
    `templates/` and `.fortytwo/release.json`.
+   The list of what may be replaced is in the sync workflow the customer repo already runs. So a release never adds a
+   new synced folder in the same release that first allows it: the path goes into `sync.yml` one release before the
+   folder ships. (v0.8.0 added `templates/` in one go; internal-dev's sync had to run once from a branch with the new
+   workflow.)
 3. **Replace the files.** It removes the files the current release listed, and unpacks the new ones. Files a release
    no longer has go away; nothing else is touched. With `FORTYTWO_SYNC_TEMPLATES` false, `templates/` is left as it
    is and out of `.fortytwo/release.json`, so the integrity check doesn't check it either.
