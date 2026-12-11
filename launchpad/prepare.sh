@@ -487,8 +487,12 @@ grant() {
   fi
 }
 
+# The azuread provider makes a group with Group.Create and User.Read.All (users as owners or members), and reads its
+# owners and members back, which takes GroupMember.Read.All. All of it read-only but Group.Create, which changes only
+# the groups vending-apply made and owns.
 grant vending-apply Group.Create
-grant vending-apply User.ReadBasic.All
+grant vending-apply User.Read.All
+grant vending-apply GroupMember.Read.All
 grant vending-plan Group.Read.All
 grant vending-plan User.ReadBasic.All
 

@@ -64,16 +64,21 @@ launchpad's `TFPLAN_PASSPHRASE`. Launchpad never manages those.
 must allow `main` only and require a reviewer.
 
 Vending uses the same deploy App to make the landing zone repos. It also needs Contents and Workflows (write), for the
-files it writes into them. Give the App all of these permissions when you create it.
+files it writes into them, and Actions (write), to set each repo's OIDC subject template. Give the App all of these permissions when you create it.
 
 **Vending's Graph permissions**, granted by `prepare.sh` with a person's rights, never by launchpad. The vending
 identities are made by the script for this, so they have these rights from the start, and launchpad imports them.
 
 | Graph permission | To | Why |
 |---|---|---|
-| `Group.Create` | `id-<prefix>-vending-apply` | Makes the landing zones' Entra groups, and manages the ones it made |
-| `User.ReadBasic.All` | `id-<prefix>-vending-apply` and `-vending-plan` | Finds members and owners by UPN |
+| `Group.Create` | `id-<prefix>-vending-apply` | Makes the landing zones' Entra groups, and changes and deletes only the ones it made and owns |
+| `User.Read.All` | `id-<prefix>-vending-apply` | Makes groups with users as owners and members: the azuread provider documents this, not `User.ReadBasic.All` |
+| `GroupMember.Read.All` | `id-<prefix>-vending-apply` | Reads a group's owners and members back after making or changing it. Without it the apply makes the group, then fails |
+| `User.ReadBasic.All` | `id-<prefix>-vending-plan` | Finds members and owners by UPN |
 | `Group.Read.All` | `id-<prefix>-vending-plan` | The plan reads the groups and their members |
+
+A member given by object ID may be a user or a group. A service principal as owner or member would also need
+`Application.Read.All`; vending doesn't ask for it.
 
 Why not launchpad: to grant Graph permissions it would need `AppRoleAssignment.ReadWrite.All`, which lets it grant
 itself anything in Entra, Global Administrator included.
