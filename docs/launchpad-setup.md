@@ -179,7 +179,8 @@ Fortytwo never touches billing, and nothing in the setup creates a subscription.
 | `platform-apply` | Top management group | Owner |
 | `vending-plan` | Top management group | Reader |
 | `vending-apply` | Top management group | Reader |
-| `vending-apply` | Connectivity subscription | `<prefix> hub peering` (custom): peer the spokes with the hubs, nothing else |
+| `vending-apply` | Connectivity subscription | `<prefix> landing zone network` (custom): peer the spokes with the hubs, and write the firewall policies' rule collection groups; nothing else |
+| `vending-apply` | `rg-<prefix>-landingzones` (the landing zones' state accounts and identities) | Contributor; Storage Blob Data Contributor; Role Based Access Control Administrator, limited to assigning the two Storage Blob Data roles |
 | `<root>-plan` | Its root's state container | Storage Blob Data Reader |
 | `<root>-apply` | Its root's state container | Storage Blob Data Contributor |
 

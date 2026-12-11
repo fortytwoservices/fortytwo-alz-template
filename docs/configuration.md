@@ -22,27 +22,58 @@ Read by launchpad, platform and vending. A key added in a later release must be 
 | `github.admins_bypass` | no | Repository admins may merge without those approvals. Default false |
 | `github.runner_labels` | no | The runner labels every workflow runs on: a job runs on a runner that has all of them, for example `[self-hosted, linux, azure]`. Default `[ubuntu-latest]`, GitHub's hosted runners. Launchpad sets it as `RUNS_ON` |
 | `fortytwo.sync_templates` | no | false: the landing zone template (`templates/`) is the customer's own, and the Fortytwo sync leaves it alone. Default true. Launchpad sets it as `FORTYTWO_SYNC_TEMPLATES` |
-| `launchpad` | no | `resource_group`, `storage_account` and `location` of what setup steps 4 and 5 made. Default `rg-<prefix>-launchpad`, `st<prefix>launchpadprod`, `primary_region` |
+| `launchpad` | no | `resource_group`, `storage_account` and `location` of what setup steps 4 and 5 made. Default `rg-<prefix>-launchpad`, `st<prefix>launchpadprod`, `primary_region`. `landingzones_resource_group`: where vending makes the landing zones' state accounts and identities, default `rg-<prefix>-landingzones` |
 
 ## `landingzones/<workload>/<workload>-<env>.yaml`
 
 - **One folder per workload**, which vending turns into one repo, named after the folder.
 - **One file per environment.** The environment's name is the file name without `<workload>-`. A file whose name
   doesn't start with its folder's name is refused.
-- **Each file is one landing zone:**
-  - its subscription, named by `subscription_id` (vending never creates one);
-  - a spoke network;
-  - plan and apply identities;
-  - its own state;
-  - its Entra groups, from `rbac_entra_groups` (below);
-  - the GitHub environments `<workload>-<env>-plan` and `<workload>-<env>-apply` in the workload's repo.
+- **Each file is one landing zone** (`design.md`, section 4, lists what vending makes for it).
 
-**`subscription_id`**: the landing zone's subscription. The customer makes it under their own billing, and a person
-moves it into `<top>-unused-subscriptions` before the file is merged. Vending then moves it into the management group
-for the landing zone's `archetype`. Vending never creates or cancels a subscription: taking a landing zone away leaves
-its subscription for a person to deal with.
+```yaml
+subscription_id: 00000000-0000-0000-0000-000000000000
+owner: app1-lead@contoso.com
+archetype: corp
+region: swedencentral
+network:
+  address_space: 10.42.16.0/24
+  subnets:
+    app:
+      address_prefix: 10.42.16.0/25
+      routes:
+        onprem: { address_prefix: 10.10.0.0/16, next_hop: firewall }
+    private_endpoints:
+      address_prefix: 10.42.16.128/26
+internet_access: true
+firewall:
+  application:
+    github: { fqdns: [github.com, "*.github.com"], protocols: ["Https:443"] }
+  network:
+    sql: { to: [10.10.0.0/24], ports: ["1433"], protocols: [TCP] }
+rbac_entra_groups:
+  owner: [app1-lead@contoso.com]
+  reader: [app1-developer@contoso.com]
+github:
+  reviewers: { teams: [app1-leads], users: [] }
+```
 
-**`owner`**: a user's UPN. It becomes the `Owner` tag, and the owner of the landing zone's Entra groups.
+| Key | Required | Meaning |
+|---|---|---|
+| `subscription_id` | yes | The landing zone's subscription. The customer makes it under their own billing, and a person moves it into `<top>-unused-subscriptions` before the file is merged. Vending moves it into the archetype's management group. Vending never creates or cancels a subscription |
+| `owner` | yes | A user's UPN: the `Owner` tag, and the owner of the landing zone's Entra groups |
+| `archetype` | yes | `corp`, `online` or `sandbox`: the management group, and so the policies. A sandbox is isolated: no peering, no route tables, no firewall rules |
+| `region` | yes | One of the platform's hubs (`platform/tfvars/prod/`: `hubs`) |
+| `network.address_space` | yes, except sandbox | The spoke's range. It must be inside its hub's `routing_supernet`, and overlap neither the hub nor another landing zone |
+| `network.subnets.<key>.address_prefix` | yes | Inside the address space. The key names the subnet (`snet-<key>-<workload>-<env>`), its NSG and its route table |
+| `network.subnets.<key>.routes` | no | Extra routes for this subnet, by name: `address_prefix`, and `next_hop` (`firewall`, `Internet`, `VirtualNetworkGateway`, or an IP). The default route to the firewall is always there |
+| `internet_access` | no | HTTP and HTTPS to any name, through the hub's firewall. Default true |
+| `firewall.application`, `firewall.network` | no | This landing zone's own rules, by name, as the platform's `firewall_rules` but without `from`: the source is always the address space |
+| `rbac_entra_groups` | no | The landing zone's own Entra groups (below) |
+| `github.reviewers` | on Enterprise | `teams` (slugs) and `users` (logins) who approve this environment's applies |
+| `state.storage_account` | no | The state account's name, when the standard one (`st<prefix><workload><env>`) is too long. Azure checks it |
+| `order` | no | A number: where this environment runs in the all-environments workflow. Default: dev, test, qa, stage, prod, then the rest by name |
+| `decommission` | no | true: vending takes the landing zone away and moves the subscription into `<top>-decommissioned`, keeping the state account. Only then may the file be deleted |
 
 **`rbac_entra_groups`**: the landing zone's own Entra groups, made by vending when the landing zone is made.
 - **Each key listed makes one group** named `grp-<prefix>-<workload>-<env>-<key>`. The group gets the built-in role of
@@ -53,14 +84,4 @@ its subscription for a person to deal with.
   the group with no members.
 - **Owners of each group:** the landing zone's `owner`, and vending's apply identity, which created it and keeps it.
 
-```yaml
-owner: app1-lead@fortytwo.example
-rbac_entra_groups:
-  owner:
-    - app1-lead@fortytwo.example
-  reader:
-    - app1-developer@fortytwo.example
-```
-
-See `landingzones/app1/` for an example. Still open: how address ranges are given, how names stay stable, where
-firewall rules live, and the promotion order (`design.md`, open items).
+See `landingzones/app1/` for an example.
