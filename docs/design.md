@@ -107,7 +107,7 @@ landingzones/
 | The network's resource group, the VNet (DNS servers: the hub's resolver), the subnets | landing zone subscription | `rg-network-app1-dev`, `vnet-app1-dev`, `snet-app-app1-dev` |
 | An NSG and a route table for each subnet | the same | `nsg-app-app1-dev`, `rt-app-app1-dev` |
 | Peering with the region's hub, both ways | both | `peer-app1-dev-hub`, `peer-hub-app1-dev` |
-| A rule collection in the hub's `landingzones` rule collection group | connectivity | `lz-app1-dev` |
+| A rule collection in the hub's `landingzones` rule collection group | connectivity | `app1-dev` |
 | The plan and apply identities, with federated credentials locked to the platform's workflows | management (`rg-<prefix>-landingzones`) | `id-app1-dev-plan`, `id-app1-dev-apply` |
 | The state account: Entra ID only, versions and soft delete | the same | `st<prefix>app1dev`, or `state.storage_account` |
 | The Entra groups (`rbac_entra_groups`), each with its role on the subscription | Entra ID | `grp-<prefix>-app1-dev-owner` |
