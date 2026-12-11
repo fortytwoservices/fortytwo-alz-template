@@ -103,7 +103,7 @@ landingzones/
 
 | What | Where | Name (`app1-dev`) |
 |---|---|---|
-| The subscription, moved into its archetype's management group (`corp`, `online`, `sandbox`); resource providers registered | – | – |
+| The subscription, moved into its archetype's management group (`corp`, `online`, `sandbox`); resource providers registered; tagged, and renamed unless `rename_subscription: false` | – | `lz-app1-dev` |
 | The network's resource group, the VNet (DNS servers: the hub's resolver), the subnets | landing zone subscription | `rg-network-app1-dev`, `vnet-app1-dev`, `snet-app-app1-dev` |
 | An NSG and a route table for each subnet | the same | `nsg-app-app1-dev`, `rt-app-app1-dev` |
 | Peering with the region's hub, both ways | both | `peer-app1-dev-hub`, `peer-hub-app1-dev` |
