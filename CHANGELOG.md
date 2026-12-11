@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.10.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.9.0...v0.10.0) (2026-12-11)
+
+
+### ⚠ BREAKING CHANGES
+
+* **launchpad:** launchpad.landingzones_resource_group in customer.yaml is replaced by landingzone_identities_resource_group and landingzone_state_resource_group, and the output landingzones_resource_group by landingzone_resource_groups. Vending must read the new names.
+
+### Features
+
+* **launchpad:** separate resource groups for landing zone identities and state ([9dcb344](https://github.com/fortytwoservices/fortytwo-alz-template/commit/9dcb3440e66409b4070c6241d9b1e5b53f7dd2ca))
+* the apply also seeds the states a root lists in its output seed_states ([309c5e4](https://github.com/fortytwoservices/fortytwo-alz-template/commit/309c5e410f8b58331e8e4f8a872743597e66f030))
+
 ## [0.9.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.8.0...v0.9.0) (2026-12-11)
 
 
