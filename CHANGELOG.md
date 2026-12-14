@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.12.1](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.12.0...v0.12.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **templates:** a landing zone's apply runs when its changes check was skipped ([e821704](https://github.com/fortytwoservices/fortytwo-alz-template/commit/e821704930fea53c68a5d67ee8fc7829ce98c649))
+* **templates:** all-environments passes secrets on to each environment ([c8c1d74](https://github.com/fortytwoservices/fortytwo-alz-template/commit/c8c1d743294c815189fdec1cd9344194fba5483b))
+* **templates:** landing zone applies get their secrets and aren't skipped ([fb2b1f8](https://github.com/fortytwoservices/fortytwo-alz-template/commit/fb2b1f890cab640ef67f0238b017fca5de473070))
+
 ## [0.12.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.11.0...v0.12.0) (2026-12-14)
 
 
