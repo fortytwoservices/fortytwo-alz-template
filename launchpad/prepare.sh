@@ -224,17 +224,11 @@ if [[ $gh_plan == enterprise ]]; then
   ask reviewer_users "Reviewer users" "${default_users:-$gh_user}" '^[A-Za-z0-9_,-]*$'
   [[ -n $reviewer_teams || -n $reviewer_users ]] || die "On GitHub Enterprise every apply needs a reviewer."
 fi
-# customer.yaml keeps the number GitHub wants (github.required_approvals). The question is only yes or no: 1, or a
-# higher number already set by hand, when true; 0 when false.
-default_approvals=$(yaml_value github.required_approvals)
-default_review=true
-[[ $default_approvals == 0 ]] && default_review=false
-ask require_review "Must someone other than its author approve a pull request to main? true or false" \
-  "$default_review" '^(true|false)$'
-required_approvals=0
-if [[ $require_review == true ]]; then
-  required_approvals=1
-  [[ $default_approvals =~ ^[0-9]+$ && $default_approvals -gt 1 ]] && required_approvals=$default_approvals
+# The default: customer.yaml's github.require_approval, or its older number, github.required_approvals (0 is false).
+default_review=$(yaml_value github.require_approval)
+if [[ -z $default_review ]]; then
+  default_review=true
+  [[ $(yaml_value github.required_approvals) == 0 ]] && default_review=false
 fi
 default_bypass=$(yaml_value github.admins_bypass)
 ask admins_bypass "May repository admins merge without that approval? true or false" "${default_bypass:-false}" '^(true|false)$'
@@ -253,6 +247,8 @@ for key in "$deploy_app_key" "$sync_app_key" "$read_app_key"; do
   [[ -z $key || -f ${key/#\~/$HOME} ]] || die "No file $key."
 done
 deploy_app_key=${deploy_app_key/#\~/$HOME}
+ask require_approval "Must someone other than its author approve a pull request to main? true or false" \
+  "$default_review" '^(true|false)$'
 sync_app_key=${sync_app_key/#\~/$HOME}
 read_app_key=${read_app_key/#\~/$HOME}
 gh secret list -R "$repo" --json name --jq '.[].name' >"$tmp/secrets"
@@ -641,8 +637,8 @@ github:
   organization: $gh_org
   repository: $gh_repo
   plan: $gh_plan                # enterprise, or team (no reviewers on environments in private repos)
-${reviewers_yaml}  required_approvals: $(printf '%-12s' "$required_approvals")# approvals a pull request to main needs
-  admins_bypass: $(printf '%-17s' "$admins_bypass")# repository admins may merge without them${runner_yaml}${fortytwo_yaml}${launchpad_yaml}
+${reviewers_yaml}  require_approval: $(printf '%-14s' "$require_approval")# someone other than its author approves a pull request to main
+  admins_bypass: $(printf '%-17s' "$admins_bypass")# repository admins may merge without that approval${runner_yaml}${fortytwo_yaml}${launchpad_yaml}
 EOF
 
 if $DRY_RUN; then
