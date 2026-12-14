@@ -14,7 +14,7 @@ updates:
 
   # Fortytwo's source repo only. These update files a release replaces in customer repos (launchpad/ and the workflows),
   # which the Fortytwo synced files integrity check would refuse there. Remove them when onboarding a customer
-  # (docs/launchpad-setup.md, step 8).
+  # (docs/launchpad-setup.md, "Step by step", step 1).
   - package-ecosystem: terraform
     directories:
       - /launchpad
