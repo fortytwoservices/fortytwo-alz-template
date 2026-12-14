@@ -5,13 +5,13 @@ Research behind it: "Replicating landing zone IaC to customers" (Fortytwo's inte
 
 ## 1. Distribution model
 
-- **One repo is the product source**, `fortytwo-alz-template`. It stays private: paying customers may read all of
-  it through Fortytwo's read App, the public can't. Customer zero is `fortytwo-alz-internal-development`, a repo set
-  up like a customer's, deployed in Fortytwo's internal test tenant.
+- **One repo is the product source**, `fortytwo-alz-template`. It is public: customers read its releases without
+  any access from Fortytwo. Customer zero is `fortytwo-alz-internal-development`, a repo set up like a customer's,
+  deployed in Fortytwo's internal test tenant.
 - **Onboarding:** the repo is copied once into a new repo in the customer's GitHub org.
 - **Updates are pulled by the customer, never pushed by Fortytwo.** `sync.yml` runs in the customer's repo, on a
-  schedule or by hand. It reads Fortytwo's releases with Fortytwo's read App (read-only, installed on Fortytwo's
-  repo only, a key for each customer), and opens a pull request with the new release.
+  schedule or by hand. It reads Fortytwo's public releases with the customer's own sync App, and opens a pull request
+  with the new release.
   Fortytwo holds no write access to any customer. A compromised Fortytwo GitHub can publish a bad release but
   cannot reach into customer orgs; the customer's PR review, plan, and optional delay are the guard.
 - **What is synced:** `.github/workflows/`, `.github/config/`, `launchpad/` and `templates/` (the landing zone

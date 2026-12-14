@@ -282,7 +282,7 @@ panel "The deploy App: launchpad and vending deploy with it" \
 ask deploy_app_id "Deploy App: client ID" "$(gh variable get GH_APP_CLIENT_ID -R "$repo" 2>/dev/null || true)" '^Iv[0-9A-Za-z.]+$' \
   "A GitHub App client ID starts with Iv."
 ask deploy_app_key "Deploy App: private key file (.pem)" "" '.*'
-panel "The sync App: opens the pull requests that bring Fortytwo's releases" \
+panel "The sync App: reads Fortytwo's public releases and opens a pull request with each" \
   "Create it at  https://github.com/organizations/$gh_org/settings/apps/new" \
   "" \
   "Name|for example $prefix-alz-sync" \
@@ -303,22 +303,14 @@ panel "The sync App: opens the pull requests that bring Fortytwo's releases" \
 ask sync_app_id "Sync App: client ID" "$(gh variable get FORTYTWO_SYNC_APP_CLIENT_ID -R "$repo" 2>/dev/null || true)" '^Iv[0-9A-Za-z.]+$' \
   "A GitHub App client ID starts with Iv."
 ask sync_app_key "Sync App: private key file (.pem)" "" '.*'
-panel "Fortytwo's read App: reads Fortytwo's releases" \
-  "Fortytwo gives you its Client ID and a private key made for this customer." \
-  "Nothing to create: it lives in Fortytwo's organization, read-only."
-ask read_app_id "Fortytwo's read App: client ID" "$(gh variable get FORTYTWO_READ_APP_CLIENT_ID -R "$repo" 2>/dev/null || true)" \
-  '^Iv[0-9A-Za-z.]+$' "A GitHub App client ID starts with Iv. Fortytwo gives it, with this customer's key."
-ask read_app_key "Fortytwo's read App: this customer's private key file (.pem)" "" '.*'
-for key in "$deploy_app_key" "$sync_app_key" "$read_app_key"; do
+for key in "$deploy_app_key" "$sync_app_key"; do
   [[ -z $key || -f ${key/#\~/$HOME} ]] || die "No file $key."
 done
 deploy_app_key=${deploy_app_key/#\~/$HOME}
 sync_app_key=${sync_app_key/#\~/$HOME}
-read_app_key=${read_app_key/#\~/$HOME}
 gh secret list -R "$repo" --json name --jq '.[].name' >"$tmp/secrets"
 [[ -n $deploy_app_key ]] || grep -qx GH_APP_PRIVATE_KEY "$tmp/secrets" || die "The deploy App's private key is not set yet: give its file."
 [[ -n $sync_app_key ]] || grep -qx FORTYTWO_SYNC_APP_PRIVATE_KEY "$tmp/secrets" || die "The sync App's private key is not set yet: give its file."
-[[ -n $read_app_key ]] || grep -qx FORTYTWO_READ_APP_PRIVATE_KEY "$tmp/secrets" || die "Fortytwo's read App key is not set yet: give its file."
 
 # Launchpad's names (launchpad/locals.tf). The state account's name must be free in all of Azure.
 rg=rg-$prefix-launchpad
@@ -571,15 +563,11 @@ step "6. GitHub: $repo"
 
 change "variable GH_APP_CLIENT_ID" gh variable set GH_APP_CLIENT_ID -R "$repo" -b "$deploy_app_id"
 change "variable FORTYTWO_SYNC_APP_CLIENT_ID" gh variable set FORTYTWO_SYNC_APP_CLIENT_ID -R "$repo" -b "$sync_app_id"
-change "variable FORTYTWO_READ_APP_CLIENT_ID" gh variable set FORTYTWO_READ_APP_CLIENT_ID -R "$repo" -b "$read_app_id"
 if [[ -n $deploy_app_key ]]; then
   change "secret GH_APP_PRIVATE_KEY" gh secret set GH_APP_PRIVATE_KEY -R "$repo" <"$deploy_app_key"
 fi
 if [[ -n $sync_app_key ]]; then
   change "secret FORTYTWO_SYNC_APP_PRIVATE_KEY" gh secret set FORTYTWO_SYNC_APP_PRIVATE_KEY -R "$repo" <"$sync_app_key"
-fi
-if [[ -n $read_app_key ]]; then
-  change "secret FORTYTWO_READ_APP_PRIVATE_KEY" gh secret set FORTYTWO_READ_APP_PRIVATE_KEY -R "$repo" <"$read_app_key"
 fi
 
 # Made once. Launchpad takes them over and sets their reviewers from customer.yaml, so an existing one is left alone.

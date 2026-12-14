@@ -1,8 +1,7 @@
 # Fortytwo downstream sync: offers this repo the newest Fortytwo release, as a pull request. Synced from Fortytwo: do not
 # edit in a customer repo.
 #
-# The customer's repo pulls from Fortytwo's private repo, with Fortytwo's read App. Fortytwo never has access to the
-# customer's repo.
+# The customer's repo pulls from Fortytwo's public repo. Fortytwo never has access to the customer's repo.
 # What a release replaces is listed in .fortytwo/release.json: the workflows in this folder, .github/config/,
 # launchpad/ and templates/ (the landing zone template). Nothing else is touched. A file Fortytwo removed in the release
 # is removed here too. With FORTYTWO_SYNC_TEMPLATES false (customer.yaml fortytwo.sync_templates, set by launchpad),
@@ -12,13 +11,10 @@
 # release workflow (artifact attestation), replace the files the current release listed with the new ones, and
 # open (or update) one pull request on the branch fortytwo/sync. The pull request's own runs plan what it changes.
 #
-# Needs two GitHub Apps:
-# - The customer's own sync App, which writes here (GITHUB_TOKEN may not change workflow files, and pull requests it
-#   opens start no runs): variable FORTYTWO_SYNC_APP_CLIENT_ID, secret FORTYTWO_SYNC_APP_PRIVATE_KEY. Permissions:
-#   Contents, Pull requests and Workflows (write). Installed on this repo only.
-# - Fortytwo's read App, which reads Fortytwo's repo: variable FORTYTWO_READ_APP_CLIENT_ID, secret
-#   FORTYTWO_READ_APP_PRIVATE_KEY (this customer's own key, from Fortytwo). Permissions: Contents and Attestations
-#   (read). Installed on Fortytwo's repo only, so it can reach nothing else.
+# Needs the customer's own sync App, which writes here (GITHUB_TOKEN may not change workflow files, and pull requests
+# it opens start no runs): variable FORTYTWO_SYNC_APP_CLIENT_ID, secret FORTYTWO_SYNC_APP_PRIVATE_KEY. Permissions:
+# Contents, Pull requests and Workflows (write). Installed on this repo only. Its token also reads Fortytwo's releases
+# and their attestations, which are public.
 # Optional variables: FORTYTWO_SOURCE_REPOSITORY (default fortytwoservices/fortytwo-alz-template),
 #   FORTYTWO_SYNC_DELAY_DAYS (default 0), FORTYTWO_SYNC_TEMPLATES (default true).
 name: Fortytwo downstream sync
@@ -60,8 +56,6 @@ jobs:
             echo "This is Fortytwo's source repo: nothing to sync."
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
-          echo "source_owner=${SOURCE%%/*}" >> "$GITHUB_OUTPUT"
-          echo "source_name=${SOURCE#*/}" >> "$GITHUB_OUTPUT"
 
       - name: GitHub - App token
         id: app
@@ -74,19 +68,6 @@ jobs:
           permission-pull-requests: write
           permission-workflows: write
 
-      # Fortytwo's read App: read-only, on Fortytwo's repo only. Without it, only a public source can be read.
-      - name: GitHub - Source token
-        id: source
-        if: steps.here.outputs.skip != 'true' && vars.FORTYTWO_READ_APP_CLIENT_ID != ''
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ vars.FORTYTWO_READ_APP_CLIENT_ID }}
-          private-key: ${{ secrets.FORTYTWO_READ_APP_PRIVATE_KEY }}
-          owner: ${{ steps.here.outputs.source_owner }}
-          repositories: ${{ steps.here.outputs.source_name }}
-          permission-contents: read
-          permission-attestations: read
-
       - name: Git - Checkout
         if: steps.here.outputs.skip != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -98,7 +79,7 @@ jobs:
         id: release
         if: steps.here.outputs.skip != 'true'
         env:
-          GH_TOKEN: ${{ steps.source.outputs.token || steps.app.outputs.token }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           current=$(jq -r '.version // empty' .fortytwo/release.json 2>/dev/null || true)
           if [[ -z $current ]]; then
@@ -111,7 +92,7 @@ jobs:
             cutoff=$(date -u -d "-${DELAY_DAYS} days" +%Y-%m-%dT%H:%M:%SZ)
             if ! target=$(gh api "repos/$SOURCE/releases?per_page=50" \
               --jq "[.[] | select(.draft == false and .prerelease == false and .published_at <= \"$cutoff\")][0].tag_name // empty"); then
-              echo "::error::Can't read the releases of $SOURCE. Is Fortytwo's read App set (FORTYTWO_READ_APP_CLIENT_ID and FORTYTWO_READ_APP_PRIVATE_KEY), with this repo's key?"
+              echo "::error::Can't read the releases of $SOURCE. Is FORTYTWO_SOURCE_REPOSITORY right, and the repo public?"
               exit 1
             fi
           fi
@@ -131,7 +112,7 @@ jobs:
       - name: Download and verify the release
         if: steps.release.outputs.target != ''
         env:
-          GH_TOKEN: ${{ steps.source.outputs.token || steps.app.outputs.token }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
           TARGET: ${{ steps.release.outputs.target }}
         run: |
           mkdir -p "$RUNNER_TEMP/release"
@@ -184,7 +165,6 @@ jobs:
         if: steps.replace.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
-          SOURCE_TOKEN: ${{ steps.source.outputs.token || steps.app.outputs.token }}
           CURRENT: ${{ steps.release.outputs.current }}
           TARGET: ${{ steps.release.outputs.target }}
           APP_SLUG: ${{ steps.app.outputs.app-slug }}
@@ -199,7 +179,7 @@ jobs:
             echo "Merging changes nothing in Azure by itself: the plans on this pull request show what the release changes, and each apply waits for its reviewers."
             echo
             echo "## Release notes"
-            GH_TOKEN="$SOURCE_TOKEN" gh api "repos/$SOURCE/releases?per_page=50" \
+            gh api "repos/$SOURCE/releases?per_page=50" \
               --jq ".[] | select(.draft == false) | \"### \(.tag_name)\n\n\(.body // \"\")\n\"" \
               | awk -v cur="$CURRENT" -v tgt="$TARGET" '$0 == "### " tgt {p = 1} $0 == "### " cur {exit} p'
           } > "$RUNNER_TEMP/body.md"
