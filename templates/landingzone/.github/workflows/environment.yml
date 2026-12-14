@@ -90,8 +90,11 @@ jobs:
   apply:
     name: Apply
     needs: plan
+    # !cancelled(): GitHub skips a job when any job up its chain was skipped (changes is, when this runs by hand or for
+    # all environments), unless its condition checks the status itself.
     if: >-
-      github.ref == 'refs/heads/main' && needs.plan.outputs.exitcode == '2'
+      !cancelled() && needs.plan.result == 'success'
+      && github.ref == 'refs/heads/main' && needs.plan.outputs.exitcode == '2'
       && (github.event_name == 'push' || inputs.tf_action == 'apply')
     uses: __PLATFORM_REPOSITORY__/.github/workflows/_tf-apply.yml@main
     with:
