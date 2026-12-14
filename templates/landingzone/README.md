@@ -42,3 +42,8 @@ environments, and writes it again when anything in it changes. It is never a fil
 
 Nothing is secret, and nothing needs to be typed. Each GitHub environment holds its subscription, identity, state
 account and `LANDINGZONE` as variables, which vending sets.
+
+`terraform/providers.tf` sets up `azapi`, `azurerm` and `azuread` for the environment's subscription. azurerm uses
+Entra ID for storage data and registers no resource providers: vending did. The landing zone's identities have no
+Microsoft Graph permissions, so `azuread` can read or change users, groups or apps only once an administrator grants
+them one.
