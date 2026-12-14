@@ -224,9 +224,18 @@ if [[ $gh_plan == enterprise ]]; then
   ask reviewer_users "Reviewer users" "${default_users:-$gh_user}" '^[A-Za-z0-9_,-]*$'
   [[ -n $reviewer_teams || -n $reviewer_users ]] || die "On GitHub Enterprise every apply needs a reviewer."
 fi
+# customer.yaml keeps the number GitHub wants (github.required_approvals). The question is only yes or no: 1, or a
+# higher number already set by hand, when true; 0 when false.
 default_approvals=$(yaml_value github.required_approvals)
-ask required_approvals "Approvals a pull request to main needs, from someone other than its author" \
-  "${default_approvals:-1}" '^[0-9]+$'
+default_review=true
+[[ $default_approvals == 0 ]] && default_review=false
+ask require_review "Must someone other than its author approve a pull request to main? true or false" \
+  "$default_review" '^(true|false)$'
+required_approvals=0
+if [[ $require_review == true ]]; then
+  required_approvals=1
+  [[ $default_approvals =~ ^[0-9]+$ && $default_approvals -gt 1 ]] && required_approvals=$default_approvals
+fi
 default_bypass=$(yaml_value github.admins_bypass)
 ask admins_bypass "May repository admins merge without them? true or false" "${default_bypass:-false}" '^(true|false)$'
 
