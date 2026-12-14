@@ -19,8 +19,8 @@ github:
   reviewers:                      # who approves each apply (enterprise): at least one team or user, with access to this repo
     teams: []
     users: []
-  required_approvals: 1           # approvals a pull request to main needs
-  admins_bypass: false            # repository admins may merge without them
+  require_approval: true          # someone other than its author approves a pull request to main
+  admins_bypass: false            # repository admins may merge without that approval
 
 # Optional: the names of what steps 4 and 5 of docs/launchpad-setup.md made, if not rg-<prefix>-launchpad and
 # st<prefix>launchpadprod in primary_region.

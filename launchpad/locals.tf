@@ -10,10 +10,12 @@ locals {
   repository   = local.github.repository
 
   # GitHub Team allows no reviewers on an environment in a private repo: there the pull request's approval is the review.
-  team               = try(local.github.plan, "enterprise") == "team"
-  reviewer_teams     = toset(try(local.github.reviewers.teams, []))
-  reviewer_users     = toset(try(local.github.reviewers.users, []))
-  required_approvals = try(local.github.required_approvals, 1)
+  team           = try(local.github.plan, "enterprise") == "team"
+  reviewer_teams = toset(try(local.github.reviewers.teams, []))
+  reviewer_users = toset(try(local.github.reviewers.users, []))
+  # Someone other than its author approves a pull request to main (github.require_approval, default true). Before it
+  # was a boolean, customer.yaml gave the number, github.required_approvals: still read when require_approval isn't set.
+  required_approvals = try(local.github.require_approval, try(local.github.required_approvals, 1) > 0) ? 1 : 0
   admins_bypass      = try(local.github.admins_bypass, false)
   # Every workflow runs on a runner with all these labels. Default: GitHub's hosted runners.
   runner_labels = try(local.github.runner_labels, ["ubuntu-latest"])
