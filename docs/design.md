@@ -1,6 +1,6 @@
 # Fortytwo ALZ product: design (working draft)
 
-Status: agreed in design discussion 2026-12-07/08. Not built yet. Independent of mlz-core's current setup.
+Status: agreed in design discussion 2026-12-07/08. Built and deployed in `fortytwo-alz-internal-development`.
 Research behind it: "Replicating landing zone IaC to customers" (Fortytwo's internal research report, 2026-12-07).
 
 ## 1. Distribution model
@@ -282,42 +282,27 @@ typed object (`templates/landingzone/terraform/variables.tf`). New keys are adde
 - `.fortytwo/release.json` in every repo;
 - landing zone repos use the same reusable workflows, so they report too.
 
-## 7b. Terraform content: reused from mlz-core, restructured
+## 7b. Terraform content: modules
 
-The Azure resources, the module choices (`az-tf-mlz-*` and AVM) and the ALZ setup are taken from mlz-core
-(v0.16.5) and moved into this structure. Nothing new is designed here.
+What each root calls. The `az-tf-mlz-*` modules are Fortytwo's own module repos in `fortytwoservices`, pinned by
+git tag. The `Azure/avm-*` modules are Azure Verified Modules from the Terraform registry. The rest is written
+directly with the providers, mostly `azapi_resource`.
 
-This is a fresh start in a new repo. Nothing mlz-core deployed is kept: everything is destroyed and deployed
-again, with no `import` or `moved` blocks for it. The mlz-core and canary repos are archived later. The
-population plan was kept outside this repo.
-
-| mlz-core today | New home | Module choices kept |
+| Root | Modules | Written directly |
 |---|---|---|
-| `bootstrap/terraform`: state account, pipeline identities, GitHub environments and variables, hub-peering custom role (now landing zone network) | `launchpad/` | azapi and the GitHub provider directly. The top management group becomes the manual step 3. mlz-core's self-hosted runners are not carried over: every job runs on GitHub-hosted runners. |
-| `governance/terraform`: management group hierarchy, ALZ policies, management resources | `platform/` | `Azure/avm-ptn-alz/azurerm` 0.22.0 with the ALZ library refs and the custom lib (`governance/lib/`); `az-tf-mlz-management` v0.2.0 |
-| `platform/terraform`: hubs | `platform/` | `az-tf-mlz-connectivity-hub` v0.1.0 |
-| `platform/networks/terraform`: management and identity networks | `platform/` | AVM `avm-res-network-virtualnetwork` (and its peering submodule) and `az-tf-mlz-route-table` v0.1.1, called from the root. No platform-network module repo. |
-| `platform/rules/terraform`: firewall rules | `platform/` (`firewall.tf`, rules in `tfvars/prod/`) | Rule collection groups as `azapi_resource` in the root. No rule module. |
-| `vending/terraform`: subscription, network, identities, state, workload repo | `vending/` | `Azure/avm-ptn-alz-sub-vending/azure` 0.3.4; `az-tf-mlz-route-table` v0.1.1; azapi and the GitHub provider |
-| `modules/naming` (names from the customer's template) | Gone: names are written out in each resource, with the suffixes in `naming.tf` (section 3) | |
-| `starter/mlz-workload` | The landing zone repo's starting content (`terraform/` and `tfvars/<env>/`) | |
+| `launchpad/` | None | Identities, state, roles and resource groups (azapi); the repo's environments, variables, secrets and ruleset (GitHub provider) |
+| `platform/` | `Azure/avm-ptn-alz/azurerm` 0.22.0: management groups and ALZ policies, from the ALZ library `platform/alz` 2026.10.0 with Fortytwo's additions in `platform/lib/`. `az-tf-mlz-management` v0.2.0: Log Analytics, the data collection rules and the identity the ALZ policies use. `az-tf-mlz-connectivity-hub` v0.1.0: each hub's VNet, firewall, gateways, bastion and DNS resolver | Private DNS zones (`dns.tf`), firewall rule collection groups (`firewall.tf`) |
+| `vending/` | `Azure/avm-ptn-alz-sub-vending/azure` 0.4.0: subscription placement and tags, the spoke VNet, its NSGs and route tables, and the hub peering | Identities, state accounts, role assignments, the firewall rule collection group (azapi); Entra groups (azuread); the landing zone repos (GitHub provider) |
+| Landing zone repo (`templates/landingzone/`) | None | The landing zone team's own code, with azapi, azurerm and azuread |
 
-Providers and versions as in mlz-core: azapi `~> 2.13`, GitHub `~> 6.6`, time `~> 0.13`, and Terraform 1.17.0.
-mlz-core uses no `azurecaf` or tfcaf provider: names come from its own naming module, built on CAF's
-abbreviations.
+`az-tf-mlz-connectivity-hub` in turn calls Fortytwo's `az-tf-mlz-azure-firewall`, `-bastion`, `-dns-resolver`,
+`-nat-gateway`, `-public-ip`, `-virtual-network-gateway` and `-interfaces`, and AVM's virtual network, Private Link
+DNS zones, naming and regions modules. `az-tf-mlz-management` calls `az-tf-mlz-user-assigned-identity`.
 
-**Logic that moves from Python into Terraform.** mlz-core turns YAML into JSON with Python (`tools/mlz`) before
-Terraform runs. Here, Terraform reads the YAML itself (`yamldecode`). The Python work has to move or be dropped:
-
-| Python today | Where it goes |
-|---|---|
-| Layered defaults: all landing zones, then the workload, then the environment | `merge()` in locals |
-| Checks with readable errors | Variable `validation` blocks, plus `check` blocks and preconditions |
-| Naming | `naming.tf`'s suffixes, names written out in each resource (section 3) |
-| Names recorded once and then kept (`names.yaml`), so a template change never renames resources | Gone: the convention is fixed when the project starts, in `naming.tf` |
-| IP allocator (`ip-plan.yaml`, committed by the pipeline) | Fixed address ranges in each landing zone's YAML, checked by vending's plan (section 4) |
-| Contracts between roles (`_generated/*.yaml` by pull request) | Gone. Platform and vending share a repo: vending finds platform's resources with data sources, by their names. It doesn't read platform's state, which would need access to it. |
-| Values for the workload repo (`mlz.auto.tfvars.json`) | The GitHub environment variable `LANDINGZONE` (JSON) on each landing zone environment, which the pipeline passes as `var.landingzone` (section 6). |
+Names are written out in each resource, with the suffixes in `naming.tf` (section 3): no naming module and no
+`azurecaf` provider. Platform and vending share a repo: vending finds platform's resources by name with data sources,
+and never reads platform's state. The values a landing zone repo needs reach it as the GitHub environment variable
+`LANDINGZONE` (section 6).
 
 ## 8. Workflows
 
