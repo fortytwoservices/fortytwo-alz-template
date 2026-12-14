@@ -5,3 +5,5 @@ __NEEDS__    uses: ./.github/workflows/__ENVIRONMENT__.yml
       tf_action: ${{ inputs.tf_action || 'plan' }}
       tf_log_level: ${{ inputs.tf_log_level || 'OFF' }}
       combined: true
+    # Passed on to the environment's workflow, and from there to _tf-plan.yml and _tf-apply.yml: TFPLAN_PASSPHRASE.
+    secrets: inherit
