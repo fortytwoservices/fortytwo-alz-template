@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.12.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.11.0...v0.12.0) (2026-12-14)
+
+
+### Features
+
+* **templates:** azurerm and azuread in the landing zone template ([8ab916a](https://github.com/fortytwoservices/fortytwo-alz-template/commit/8ab916aae0903be90cf5f4416d9f7c70f1af6011))
+* **templates:** azurerm and azuread in the landing zone template ([6fde163](https://github.com/fortytwoservices/fortytwo-alz-template/commit/6fde163f05b3826111707084c803d1bd84bc8ff4))
+
 ## [0.11.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.10.1...v0.11.0) (2026-12-11)
 
 
