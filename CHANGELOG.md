@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.13.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.12.1...v0.13.0) (2026-12-14)
+
+
+### Features
+
+* **launchpad:** github.require_approval, true or false, replaces the approval count ([8ec1845](https://github.com/fortytwoservices/fortytwo-alz-template/commit/8ec1845cf3813b86a9f4b64028974a8872920dcb))
+* **launchpad:** prepare.sh shows each GitHub App's settings and permissions ([35ec032](https://github.com/fortytwoservices/fortytwo-alz-template/commit/35ec0320d3e584544bf9519b916a7be77f2a37a5))
+* **launchpad:** require_approval as a boolean, and prepare.sh shows each App's permissions ([602775e](https://github.com/fortytwoservices/fortytwo-alz-template/commit/602775e6f116942a803b6def1ce2b788f30475a6))
+
+
+### Bug Fixes
+
+* **launchpad:** prepare.sh asks true or false for pull request approval ([69520ed](https://github.com/fortytwoservices/fortytwo-alz-template/commit/69520ede1b0738b67b8eb43e6f85db95dec9da33))
+* **launchpad:** the admins bypass question names the approval it skips ([c59e3cf](https://github.com/fortytwoservices/fortytwo-alz-template/commit/c59e3cfb1a7b5f0161793b8ea8a3e37b94fbe2b8))
+
 ## [0.12.1](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.12.0...v0.12.1) (2026-12-14)
 
 
