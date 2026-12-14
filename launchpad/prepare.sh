@@ -49,6 +49,23 @@ ok() { printf '   ok    %s\n' "$*"; }
 note() { printf '   %s\n' "$*"; }
 die() { printf '\n%sStopped:%s %s\n' "$bold" "$plain" "$*" >&2; exit 1; }
 
+# A framed block of instructions. Lines: "# heading", "key|value" (two columns), "" (a blank line), or plain text
+# (indent it with spaces for a list).
+panel() {
+  local title=$1 line
+  shift
+  printf '\n   %s┌─ %s%s\n   │\n' "$bold" "$title" "$plain"
+  for line in "$@"; do
+    case $line in
+      "") printf '   │\n' ;;
+      "# "*) printf '   │  %s%s%s\n' "$bold" "${line#\# }" "$plain" ;;
+      *"|"*) printf '   │    %-18s %s\n' "${line%%|*}" "${line#*|}" ;;
+      *) printf '   │  %s\n' "$line" ;;
+    esac
+  done
+  printf '   └─\n\n'
+}
+
 # Runs a command that changes something; in a dry run, only says what it would run. $1 is what it does, in words.
 change() {
   local what=$1
@@ -230,16 +247,65 @@ if [[ -z $default_review ]]; then
   default_review=true
   [[ $(yaml_value github.required_approvals) == 0 ]] && default_review=false
 fi
+ask require_approval "Must someone other than its author approve a pull request to main? true or false" \
+  "$default_review" '^(true|false)$'
 default_bypass=$(yaml_value github.admins_bypass)
 ask admins_bypass "May repository admins merge without that approval? true or false" "${default_bypass:-false}" '^(true|false)$'
 
 echo "   The GitHub Apps (docs/launchpad-setup.md, step 2). Enter skips a key that is set already."
+panel "The deploy App: launchpad and vending deploy with it" \
+  "Create it at  https://github.com/organizations/$gh_org/settings/apps/new" \
+  "" \
+  "Name|for example $prefix-alz-deploy" \
+  "Homepage URL|https://github.com/$repo" \
+  "Webhook|off: untick Active" \
+  "Installable|Only on this account" \
+  "" \
+  "# Repository permissions" \
+  "Actions|Read and write" \
+  "Administration|Read and write" \
+  "Contents|Read and write" \
+  "Environments|Read and write" \
+  "Metadata|Read-only" \
+  "Secrets|Read and write" \
+  "Variables|Read and write" \
+  "Workflows|Read and write" \
+  "" \
+  "# Organization permissions" \
+  "Members|Read-only" \
+  "" \
+  "# Then" \
+  "  1. Install App: Only select repositories, $gh_repo." \
+  "     Vending's landing zone repos join the selection as it makes them." \
+  "  2. Generate a private key: a .pem file is downloaded." \
+  "  3. Copy the Client ID from the App's General page."
 ask deploy_app_id "Deploy App: client ID" "$(gh variable get GH_APP_CLIENT_ID -R "$repo" 2>/dev/null || true)" '^Iv[0-9A-Za-z.]+$' \
   "A GitHub App client ID starts with Iv."
 ask deploy_app_key "Deploy App: private key file (.pem)" "" '.*'
+panel "The sync App: opens the pull requests that bring Fortytwo's releases" \
+  "Create it at  https://github.com/organizations/$gh_org/settings/apps/new" \
+  "" \
+  "Name|for example $prefix-alz-sync" \
+  "Homepage URL|https://github.com/$repo" \
+  "Webhook|off: untick Active" \
+  "Installable|Only on this account" \
+  "" \
+  "# Repository permissions" \
+  "Contents|Read and write" \
+  "Metadata|Read-only" \
+  "Pull requests|Read and write" \
+  "Workflows|Read and write" \
+  "" \
+  "# Then" \
+  "  1. Install App: Only select repositories, $gh_repo." \
+  "  2. Generate a private key: a .pem file is downloaded." \
+  "  3. Copy the Client ID from the App's General page."
 ask sync_app_id "Sync App: client ID" "$(gh variable get FORTYTWO_SYNC_APP_CLIENT_ID -R "$repo" 2>/dev/null || true)" '^Iv[0-9A-Za-z.]+$' \
   "A GitHub App client ID starts with Iv."
 ask sync_app_key "Sync App: private key file (.pem)" "" '.*'
+panel "Fortytwo's read App: reads Fortytwo's releases" \
+  "Fortytwo gives you its Client ID and a private key made for this customer." \
+  "Nothing to create: it lives in Fortytwo's organization, read-only."
 ask read_app_id "Fortytwo's read App: client ID" "$(gh variable get FORTYTWO_READ_APP_CLIENT_ID -R "$repo" 2>/dev/null || true)" \
   '^Iv[0-9A-Za-z.]+$' "A GitHub App client ID starts with Iv. Fortytwo gives it, with this customer's key."
 ask read_app_key "Fortytwo's read App: this customer's private key file (.pem)" "" '.*'
@@ -247,8 +313,6 @@ for key in "$deploy_app_key" "$sync_app_key" "$read_app_key"; do
   [[ -z $key || -f ${key/#\~/$HOME} ]] || die "No file $key."
 done
 deploy_app_key=${deploy_app_key/#\~/$HOME}
-ask require_approval "Must someone other than its author approve a pull request to main? true or false" \
-  "$default_review" '^(true|false)$'
 sync_app_key=${sync_app_key/#\~/$HOME}
 read_app_key=${read_app_key/#\~/$HOME}
 gh secret list -R "$repo" --json name --jq '.[].name' >"$tmp/secrets"

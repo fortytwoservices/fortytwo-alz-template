@@ -124,14 +124,15 @@ git remote add origin https://github.com/<org>/<repo>.git && git push -u origin 
 
 **2. The GitHub Apps.**
 
-Create two Apps in the customer's organization (Settings, Developer settings, GitHub Apps). For each:
+Create two Apps in the customer's organization (Settings, Developer settings, GitHub Apps). `prepare.sh` (step 3)
+shows each App's settings and permissions before it asks for it. For each:
 - no webhook;
 - installable on this account only;
 - once created, install it, then generate and download a private key (`.pem`).
 
 The two Apps:
-- **The deploy App**, for launchpad and vending, with the permissions in the table above. Vending creates repos, so
-  install it on all repositories, or add each new landing zone repo to it.
+- **The deploy App**, for launchpad and vending, with the permissions in the tables above. Install it on **only select
+  repositories**: this repo. The landing zone repos vending makes join the selection.
 - **The sync App**: Contents, Pull requests and Workflows (write). Install it on this repo only.
 
 From Fortytwo, get **a key for Fortytwo's read App**, made for this customer: in the read App's settings, generate a
