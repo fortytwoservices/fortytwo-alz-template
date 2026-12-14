@@ -237,7 +237,7 @@ if [[ $require_review == true ]]; then
   [[ $default_approvals =~ ^[0-9]+$ && $default_approvals -gt 1 ]] && required_approvals=$default_approvals
 fi
 default_bypass=$(yaml_value github.admins_bypass)
-ask admins_bypass "May repository admins merge without them? true or false" "${default_bypass:-false}" '^(true|false)$'
+ask admins_bypass "May repository admins merge without that approval? true or false" "${default_bypass:-false}" '^(true|false)$'
 
 echo "   The GitHub Apps (docs/launchpad-setup.md, step 2). Enter skips a key that is set already."
 ask deploy_app_id "Deploy App: client ID" "$(gh variable get GH_APP_CLIENT_ID -R "$repo" 2>/dev/null || true)" '^Iv[0-9A-Za-z.]+$' \
