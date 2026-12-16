@@ -1,6 +1,7 @@
 # Fortytwo ALZ product: design (working draft)
 
-Status: agreed in design discussion 2026-12-07/08. Built and deployed in `fortytwo-alz-internal-development`.
+Status: agreed in design discussion 2026-12-07/08. Platform and vending are built and tested in
+`fortytwo-alz-internal-development`, Fortytwo's own tenant, then moved here.
 Research behind it: "Replicating landing zone IaC to customers" (Fortytwo's internal research report, 2026-12-07).
 
 ## 1. Distribution model
@@ -298,6 +299,9 @@ directly with the providers, mostly `azapi_resource`.
 `az-tf-mlz-connectivity-hub` in turn calls Fortytwo's `az-tf-mlz-azure-firewall`, `-bastion`, `-dns-resolver`,
 `-nat-gateway`, `-public-ip`, `-virtual-network-gateway` and `-interfaces`, and AVM's virtual network, Private Link
 DNS zones, naming and regions modules. `az-tf-mlz-management` calls `az-tf-mlz-user-assigned-identity`.
+
+Not built yet: the management and identity networks, peered with their hub. They are planned in `platform/`
+(`networks.tf`) with AVM's `avm-res-network-virtualnetwork` and its peering submodule.
 
 Names are written out in each resource, with the suffixes in `naming.tf` (section 3): no naming module and no
 `azurecaf` provider. Platform and vending share a repo: vending finds platform's resources by name with data sources,
