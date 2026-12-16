@@ -23,7 +23,7 @@ Read by launchpad, platform and vending. A key added in a later release must be 
 | `github.plan` | no | `enterprise` (default) or `team`. Team allows no reviewers on environments in private repos |
 | `github.reviewers` | on Enterprise | `teams` (slugs) and `users` (logins) who approve each apply. They need access to the repo |
 | `github.require_approval` | no | true: someone other than its author approves a pull request to `main`. Default true. Replaces `github.required_approvals` (a number), which is still read when this isn't set |
-| `github.admins_bypass` | no | Repository admins may merge without that approval. Default false |
+| `github.admins_bypass` | no | Repository admins may merge without that approval. Default false. Changing it makes the `main` ruleset again: for the seconds in between, `main` is unprotected |
 | `github.landingzone_repository_prefix`, `github.landingzone_repository_suffix` | no | The landing zone repos' names: `<prefix>-<workload>-<suffix>`. No prefix by default; the suffix is `infrastructure` by default. With prefix `alz`: `alz-app1-infrastructure` |
 | `github.runner_labels` | no | The runner labels every workflow runs on: a job runs on a runner that has all of them, for example `[self-hosted, linux, azure]`. Default `[ubuntu-latest]`, GitHub's hosted runners. Launchpad sets it as `RUNS_ON` |
 | `fortytwo.sync_templates` | no | false: the landing zone template (`templates/`) is the customer's own, and the Fortytwo sync leaves it alone. Default true. Launchpad sets it as `FORTYTWO_SYNC_TEMPLATES` |

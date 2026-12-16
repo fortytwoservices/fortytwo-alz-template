@@ -79,6 +79,11 @@ resource "github_actions_environment_secret" "tfplan" {
 # main changes only through a pull request, and is never rewritten or deleted. The job "Fortytwo files unchanged", in
 # the "Fortytwo synced files integrity check" workflow, must pass.
 # The plans aren't required checks: each runs only when its paths change.
+# The admins' bypass, from customer.yaml. A change to it makes the ruleset again (below).
+resource "terraform_data" "admins_bypass" {
+  input = local.admins_bypass
+}
+
 resource "github_repository_ruleset" "main" {
   name        = "main"
   repository  = local.repository
@@ -120,6 +125,15 @@ resource "github_repository_ruleset" "main" {
         context = "Fortytwo files unchanged"
       }
     }
+  }
+
+  # GitHub leaves bypass_actors out of a ruleset it returns to a token that can't administer it, such as the plan's
+  # read-only one, and the provider reads that as none (integrations/terraform-provider-github#3687). Every plan then
+  # added the bypass again. So the plan doesn't compare it, and a change to github.admins_bypass makes the ruleset again
+  # instead: main is unprotected for the seconds between the two.
+  lifecycle {
+    ignore_changes       = [bypass_actors]
+    replace_triggered_by = [terraform_data.admins_bypass]
   }
 }
 
