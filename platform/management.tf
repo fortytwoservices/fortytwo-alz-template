@@ -1,2 +1,2 @@
-# Management: Log Analytics, Automation, Defender for Cloud and the rest (az-tf-mlz-management).
-# From mlz-core: governance/terraform/main.tf (module "management").
+# Management: the central Log Analytics workspace, the Azure Monitor Agent's identity and the data collection rules
+# the ALZ policies point machines at (az-tf-mlz-management).
