@@ -344,7 +344,16 @@ while true; do
     ok "$st exists in $rg"
     break
   fi
-  [[ $(az storage account check-name -n "$st" --query nameAvailable -o tsv) == true ]] && break
+  # Asked in management, not in the Azure CLI's default subscription, which may be another tenant's.
+  if ! available=$(az storage account check-name -n "$st" --subscription "$sub_management" --query nameAvailable \
+    -o tsv --only-show-errors 2>"$tmp/check-name"); then
+    # Microsoft.Storage may not be registered in management yet: step 2 registers it. The account's creation then
+    # stops if the name is taken.
+    note "Could not check the name in management: $(head -n 1 "$tmp/check-name")"
+    note "Going on with $st: making the account stops if the name is taken."
+    break
+  fi
+  [[ $available == true ]] && break
   echo "   $st is taken in Azure: choose another."
 done
 
