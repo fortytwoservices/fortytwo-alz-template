@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.16.1](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.16.0...v0.16.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **launchpad:** plans stop adding the admins' bypass to the main ruleset ([548c597](https://github.com/fortytwoservices/fortytwo-alz-template/commit/548c597a3f3a52e73d3d3881a4f9e23b1c05f174))
+* **launchpad:** plans stop adding the admins' bypass to the main ruleset ([457b7fb](https://github.com/fortytwoservices/fortytwo-alz-template/commit/457b7fbd6749904e53bb22460056009ba2706d86))
+* **launchpad:** prepare.sh asks for the top management group's ID ([4f5fe7d](https://github.com/fortytwoservices/fortytwo-alz-template/commit/4f5fe7dda77c28f66c4836d720bc99f47c048abc))
+* **launchpad:** prepare.sh asks for the top management group's ID ([454df3d](https://github.com/fortytwoservices/fortytwo-alz-template/commit/454df3db85183352049bd16da1566a9d8f1aeb55))
+
 ## [0.16.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.15.1...v0.16.0) (2026-12-16)
 
 
