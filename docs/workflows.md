@@ -80,6 +80,9 @@ the workflows, except release-please's, which only Fortytwo's repo uses.
   change bumps the minor version, and a `fix` the patch.
 - **1.0.0 marks the first customer deployment.** Cut it on purpose, with a `Release-As: 1.0.0` footer in a commit
   message.
+- **A release is published only with its archive.** release-please creates it as a draft. `release.yml` attaches the
+  attested archive and `release-vX.Y.Z.json`, then publishes it. Fortytwo's repo has immutable releases on, so a
+  published release's tag and files can't change. A customer's sync skips drafts.
 
 ## Sync
 
