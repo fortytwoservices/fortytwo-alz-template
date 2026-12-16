@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.16.2](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.16.1...v0.16.2) (2026-12-16)
+
+
+### Bug Fixes
+
+* **launchpad:** prepare.sh checks the state account name in management, once Storage is registered ([63b6c61](https://github.com/fortytwoservices/fortytwo-alz-template/commit/63b6c61ef0484a0936287c00e77f20ce6399ab50))
+* **launchpad:** prepare.sh checks the state account name once Microsoft.Storage is registered ([c807093](https://github.com/fortytwoservices/fortytwo-alz-template/commit/c807093b3e8c9988774280518ac46e3876bc2d61))
+* **launchpad:** prepare.sh checks the state account's name in management ([a308856](https://github.com/fortytwoservices/fortytwo-alz-template/commit/a308856708b781296e3431ab64c9fd0e92c4d85a))
+
 ## [0.16.1](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.16.0...v0.16.1) (2026-12-16)
 
 
