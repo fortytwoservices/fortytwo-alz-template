@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.16.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.15.1...v0.16.0) (2026-12-16)
+
+
+### Features
+
+* **launchpad:** prepare.sh makes the repo delete merged branches ([330cee3](https://github.com/fortytwoservices/fortytwo-alz-template/commit/330cee3dbfc5dfce35d620ae34e1ee3bc6c0157c))
+* **launchpad:** prepare.sh makes the repo delete merged branches ([0aa504d](https://github.com/fortytwoservices/fortytwo-alz-template/commit/0aa504d69ddd5c7d44bae05839023ee082d4ecba))
+
 ## [0.15.1](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.15.0...v0.15.1) (2026-12-16)
 
 
