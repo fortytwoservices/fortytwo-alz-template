@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.15.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.14.0...v0.15.0) (2026-12-16)
+
+
+### Features
+
+* **release:** ship Fortytwo's four docs with each release ([a0f0748](https://github.com/fortytwoservices/fortytwo-alz-template/commit/a0f0748a3053f54f24507fa5f9fcbc33d2bf977b))
+* **release:** ship Fortytwo's four docs with each release ([689a7df](https://github.com/fortytwoservices/fortytwo-alz-template/commit/689a7df2afc421549b47b0cb6772e525bd045ad4))
+
 ## [0.14.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.13.0...v0.14.0) (2026-12-16)
 
 
