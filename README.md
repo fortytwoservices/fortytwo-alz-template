@@ -38,19 +38,20 @@ launchpad/                Terraform root: sets up this repo, and the identities,
 platform/                 Terraform root: management groups and policies, management, connectivity, identity
 vending/                  Terraform root: everything that belongs to a landing zone
 templates/landingzone/    what vending writes into each landing zone repo
-docs/                     design, setup, workflows and configuration
+docs/                     design, setup, workflows and configuration (from Fortytwo's releases); the customer's own docs beside them
 ```
 
 ## What Fortytwo keeps up to date
 
-- **`.github/workflows/`, `.github/config/`, `launchpad/` and `templates/`** (the landing zone template, unless
-  `fortytwo.sync_templates` is false) come from Fortytwo's releases. The customer repo's own `sync.yml` pulls
+- **`.github/workflows/`, `.github/config/`, `launchpad/`, `templates/`** (the landing zone template, unless
+  `fortytwo.sync_templates` is false) **and the four docs in `docs/`** (`configuration.md`, `design.md`,
+  `launchpad-setup.md`, `workflows.md`) come from Fortytwo's releases. The customer repo's own `sync.yml` pulls
   each new release and offers it as a pull request. Fortytwo has no access to customer repos. Don't edit these
   files: the "Fortytwo synced files integrity check" workflow fails when they differ from the release.
 - **Fortytwo's Terraform modules**, which `platform/` and `vending/` call, are bumped by Dependabot.
 - **Everything else** is the customer's own after the first copy: `config/`, `landingzones/`, `platform/`,
-  `vending/` and `templates/`. Customer-specific resources go in `.tf` files of the customer's own, beside the module
-  calls in `platform/` and `vending/`.
+  `vending/`, `templates/` when its sync is off, and any other file in `docs/`. Customer-specific resources go in
+  `.tf` files of the customer's own, beside the module calls in `platform/` and `vending/`.
 
 ## Documentation
 

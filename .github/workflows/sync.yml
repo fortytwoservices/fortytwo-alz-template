@@ -3,7 +3,8 @@
 #
 # The customer's repo pulls from Fortytwo's public repo. Fortytwo never has access to the customer's repo.
 # What a release replaces is listed in .fortytwo/release.json: the workflows in this folder, .github/config/,
-# launchpad/ and templates/ (the landing zone template). Nothing else is touched. A file Fortytwo removed in the release
+# launchpad/, templates/ (the landing zone template) and Fortytwo's four docs (docs/configuration.md, design.md,
+# launchpad-setup.md, workflows.md). Nothing else is touched: other files in docs/ are the customer's own. A file Fortytwo removed in the release
 # is removed here too. With FORTYTWO_SYNC_TEMPLATES false (customer.yaml fortytwo.sync_templates, set by launchpad),
 # templates/ is the customer's own: the sync leaves it as it is, and out of .fortytwo/release.json.
 #
@@ -179,7 +180,7 @@ jobs:
             commit -q -m "$title" -m "From $CURRENT to $TARGET, from $SOURCE."
           git push -q --force origin "$BRANCH"
           {
-            echo "Moves this repo from Fortytwo ALZ **$CURRENT** to **$TARGET**: \`.github/workflows/\`, \`.github/config/\`, \`launchpad/\` and, unless turned off, \`templates/\`."
+            echo "Moves this repo from Fortytwo ALZ **$CURRENT** to **$TARGET**: \`.github/workflows/\`, \`.github/config/\`, \`launchpad/\`, Fortytwo's docs in \`docs/\` and, unless turned off, \`templates/\`."
             echo
             echo "Merging changes nothing in Azure by itself: the plans on this pull request show what the release changes, and each apply waits for its reviewers."
             echo

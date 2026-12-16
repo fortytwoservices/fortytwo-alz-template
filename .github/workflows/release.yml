@@ -2,8 +2,9 @@
 #
 # release-please keeps a release pull request open from conventional commits. Merging it tags vX.Y.Z and creates
 # the GitHub release. Then this workflow packs what a release replaces in a customer repo: the workflows in this
-# folder (except this one), .github/config/ (except release-please's) and launchpad/, together with
-# .fortytwo/release.json (version and SHA-256 of each file).
+# folder (except this one), .github/config/ (except release-please's), launchpad/, templates/ and Fortytwo's four docs
+# (by name: any other file in a customer's docs/ is its own), together with .fortytwo/release.json (version and
+# SHA-256 of each file).
 # It attests the archive, so a customer's sync can verify it was built here, and attaches it to the release.
 name: Release
 
@@ -54,7 +55,8 @@ jobs:
         run: |
           # What a release replaces in a customer repo. What only Fortytwo's repo uses stays out.
           internal='^\.github/(workflows/release\.yml|config/release-please[^/]*)$'
-          git ls-files -- .github/workflows .github/config launchpad templates | grep -vE "$internal" | LC_ALL=C sort > "$RUNNER_TEMP/files.txt"
+          git ls-files -- .github/workflows .github/config launchpad templates \
+            docs/configuration.md docs/design.md docs/launchpad-setup.md docs/workflows.md | grep -vE "$internal" | LC_ALL=C sort > "$RUNNER_TEMP/files.txt"
           mkdir -p .fortytwo
           jq -n --arg version "$TAG" '{version: $version, files: {}}' > .fortytwo/release.json
           while IFS= read -r file; do

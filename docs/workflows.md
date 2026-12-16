@@ -1,5 +1,9 @@
 # Workflows
 
+> **Synced from Fortytwo: don't edit this file in a customer repo.** It comes with each Fortytwo ALZ release,
+> through the sync's pull request. The "Fortytwo synced files integrity check" fails when it differs from the
+> release, and the next sync would replace it. Put your own documentation in other files in `docs/`.
+
 Built from Fortytwo's example workflows: reusable plan and apply workflows, a caller for each root or environment,
 and a combined caller that runs environments in order. Every action is pinned to a commit SHA.
 
