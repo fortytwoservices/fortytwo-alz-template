@@ -9,7 +9,7 @@
     "metadata": {
       "version": "1.0.0",
       "category": "Tags",
-      "source": "https://github.com/fortytwoservices/mlz-core",
+      "source": "https://github.com/fortytwoservices/fortytwo-alz-template",
       "alzCloudEnvironments": [
         "AzureCloud"
       ]
