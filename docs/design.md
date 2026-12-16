@@ -1,5 +1,9 @@
 # Fortytwo ALZ product: design (working draft)
 
+> **Synced from Fortytwo: don't edit this file in a customer repo.** It comes with each Fortytwo ALZ release,
+> through the sync's pull request. The "Fortytwo synced files integrity check" fails when it differs from the
+> release, and the next sync would replace it. Put your own documentation in other files in `docs/`.
+
 Status: agreed in design discussion 2026-12-07/08. Platform and vending are built and tested in
 `fortytwo-alz-internal-development`, Fortytwo's own tenant, then moved here.
 Research behind it: "Replicating landing zone IaC to customers" (Fortytwo's internal research report, 2026-12-07).
@@ -15,8 +19,11 @@ Research behind it: "Replicating landing zone IaC to customers" (Fortytwo's inte
   with the new release.
   Fortytwo holds no write access to any customer. A compromised Fortytwo GitHub can publish a bad release but
   cannot reach into customer orgs; the customer's PR review, plan, and optional delay are the guard.
-- **What is synced:** `.github/workflows/`, `.github/config/`, `launchpad/` and `templates/` (the landing zone
-  template) only. Everything else is a one-time copy at onboarding and belongs to the customer afterwards.
+- **What is synced:** `.github/workflows/`, `.github/config/`, `launchpad/`, `templates/` (the landing zone
+  template) and Fortytwo's four docs (`docs/configuration.md`, `design.md`, `launchpad-setup.md`, `workflows.md`),
+  so the docs always describe the release the customer runs. They are listed by name: the customer adds its own
+  docs as other files in `docs/`. Everything else is a one-time copy at onboarding and belongs to the customer
+  afterwards.
 - **The landing zone template's sync can be turned off** (`customer.yaml`: `fortytwo.sync_templates: false`), for a
   customer who makes its own template. The sync then leaves `templates/` as it is, and the integrity check doesn't
   check it.

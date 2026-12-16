@@ -1,5 +1,9 @@
 # Configuration (draft)
 
+> **Synced from Fortytwo: don't edit this file in a customer repo.** It comes with each Fortytwo ALZ release,
+> through the sync's pull request. The "Fortytwo synced files integrity check" fails when it differs from the
+> release, and the next sync would replace it. Put your own documentation in other files in `docs/`.
+
 The customer's settings, read by Terraform with `yamldecode`. Each root checks them with `validation` and `check`
 blocks. The schema is a draft and will settle as the roots are built.
 
