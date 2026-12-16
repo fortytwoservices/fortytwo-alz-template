@@ -119,9 +119,10 @@ jobs:
           mkdir -p "$RUNNER_TEMP/release"
           archive="fortytwo-alz-${TARGET}.tar.gz"
           gh release download "$TARGET" --repo "$SOURCE" --pattern "$archive" --dir "$RUNNER_TEMP/release"
-          # Built by Fortytwo's release workflow from Fortytwo's repo, not changed since.
+          # Built by Fortytwo's release workflow, run from main in Fortytwo's repo, not changed since. A release
+          # workflow run from any other branch is refused.
           gh attestation verify "$RUNNER_TEMP/release/$archive" --repo "$SOURCE" \
-            --signer-workflow "$SOURCE/.github/workflows/release.yml"
+            --signer-workflow "$SOURCE/.github/workflows/release.yml" --source-ref refs/heads/main
           # The archive holds only what a release may replace.
           bad=$(tar -tzf "$RUNNER_TEMP/release/$archive" | grep -vE '^(\./)?(\.fortytwo/release\.json|\.github/workflows/[^/]+\.ya?ml|\.github/config/.*|launchpad/.*|templates/.*|docs/(configuration|design|launchpad-setup|workflows)\.md|\.fortytwo/?|\.github/?|\.github/workflows/?|docs/?)$' || true)
           bad+=$(tar -tzf "$RUNNER_TEMP/release/$archive" | grep -E '(^/|(^|/)\.\.(/|$))' || true)
