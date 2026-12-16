@@ -147,7 +147,8 @@ gh auth login
 launchpad/prepare.sh --dry-run
 launchpad/prepare.sh
 ```
-It asks for the customer's name and prefix, the tenant, region and top management group, the platform subscriptions,
+It asks for the customer's name and prefix, the tenant, region and the top management group's ID (not its display
+name), the platform subscriptions,
 the GitHub repo and reviewers, and the two Apps' client IDs and key files. Then:
 
 | | What it makes | Rights it uses |

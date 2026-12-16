@@ -5,7 +5,7 @@ name: "Fortytwo test"
 prefix: ftt                       # the customer's code in every name
 tenant_id: 00000000-0000-0000-0000-000000000000
 primary_region: norwayeast
-top_management_group: "Fortytwo test"   # display name, made by launchpad/prepare.sh; its ID: the same, - for spaces
+top_management_group_id: "Fortytwo-test"   # the top management group's ID, not its display name
 
 subscriptions:
   management: 00000000-0000-0000-0000-000000000001

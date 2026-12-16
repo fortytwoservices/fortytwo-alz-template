@@ -31,8 +31,9 @@ locals {
   management   = local.subscriptions.management
   connectivity = local.subscriptions.connectivity
   # The top group: its display name, by default the customer's name; its ID, the same with hyphens for spaces.
-  top_name  = tostring(try(local.customer.top_management_group, local.customer.name))
-  top_id    = replace(local.top_name, " ", "-")
+  # The top management group's ID. A customer.yaml from before top_management_group_id gave its display name as
+  # top_management_group (or only name), with the ID the same but - for spaces.
+  top_id    = tostring(try(local.customer.top_management_group_id, replace(try(local.customer.top_management_group, local.customer.name), " ", "-")))
   top_group = "/providers/Microsoft.Management/managementGroups/${local.top_id}"
   tags      = { ManagedBy = "fortytwo-alz", Component = "launchpad" }
 
@@ -106,7 +107,7 @@ resource "terraform_data" "customer" {
     }
     precondition {
       condition     = can(regex("^[A-Za-z0-9._()-]{1,90}$", local.top_id)) && !endswith(local.top_id, ".")
-      error_message = "customer.yaml: the top management group's ID, ${local.top_id}, may hold only letters, digits and - _ . ( ), at most 90, not ending in a period."
+      error_message = "customer.yaml: top_management_group_id, ${local.top_id}, must be the top management group's ID (not its display name): only letters, digits and - _ . ( ), at most 90, not ending in a period."
     }
     precondition {
       condition     = can(regex("^[0-9a-fA-F-]{36}$", local.tenant_id))
