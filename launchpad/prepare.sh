@@ -194,17 +194,39 @@ ask tenant_id "Tenant ID" "$(yaml_value tenant_id)" "$GUID" "A tenant ID is a GU
 default_region=$(yaml_value primary_region)
 ask region "Primary region" "${default_region:-norwayeast}" '^[a-z0-9]+$'
 [[ -n $(az account list-locations --query "[?name=='$region'].name" -o tsv) ]] || die "$region is not an Azure region."
-# The top group's display name; its ID is the same, with hyphens for spaces.
-default_top=$(yaml_value top_management_group)
+# The top management group, by its ID: everything is built below it. Its display name plays no part. A customer.yaml
+# from before top_management_group_id gave the display name, with the ID the same but - for spaces.
+default_top=$(yaml_value top_management_group_id)
+if [[ -z $default_top ]]; then
+  default_top=$(yaml_value top_management_group)
+  default_top=${default_top// /-}
+fi
+echo "   The top management group is asked for by its ID (Azure portal: Management groups, the ID column), not its"
+echo "   display name. A new one is made with the ID you give."
 while true; do
-  ask top_name "Top management group: display name (its ID is the same, with - for spaces)" "${default_top:-$name}" \
-    '^[^"]+$' "A name, without double quotes."
-  top=${top_name// /-}
-  [[ $top =~ ^[A-Za-z0-9._()-]{1,90}$ && $top != *. ]] && break
-  echo "   Its ID would be $top: an ID may hold only letters, digits and - _ . ( ), at most 90, not ending in a period."
-  default_top=""
+  ask top "Top management group ID (not the display name)" "${default_top:-${name// /-}}" \
+    '^[A-Za-z0-9._()-]{1,90}$' "An ID holds only letters, digits and - _ . ( ), at most 90: no spaces. Give the ID, not the display name."
+  [[ $top == *. ]] && { echo "   An ID can't end in a period."; continue; }
+  top_display=$(az account management-group show --name "$top" --query displayName -o tsv --only-show-errors 2>/dev/null || true)
+  if [[ -n $top_display ]]; then
+    ok "management group ID $top exists (display name: $top_display)"
+    break
+  fi
+  # No group has that ID. If one has it as its display name, the display name was given instead of the ID.
+  by_display=$(az account management-group list --query "[?displayName=='$top'].name" -o tsv --only-show-errors 2>/dev/null || true)
+  if [[ -n $by_display ]]; then
+    echo "   No management group has the ID $top, but this one has it as its display name: $by_display. Give its ID."
+    default_top=${by_display%%$'\n'*}
+    continue
+  fi
+  note "No management group has the ID $top: step 1 makes it."
+  break
 done
-ask parent "Its parent: an existing management group ID, or Enter for the tenant root" "" '^[A-Za-z0-9._()-]{0,90}$'
+parent=""
+if [[ -z $top_display ]]; then
+  ask parent "Its parent: an existing management group ID (not the display name), or Enter for the tenant root" "" \
+    '^[A-Za-z0-9._()-]{0,90}$' "An ID holds only letters, digits and - _ . ( ): no spaces. Give the ID, not the display name."
+fi
 
 # identity is optional: - (or Enter, with no default) while identity isn't deployed.
 platform_roles="management connectivity"
@@ -332,10 +354,16 @@ st_id=$rg_id/providers/Microsoft.Storage/storageAccounts/$st
 container_id=$st_id/blobServices/default/containers/launchpad
 identities="launchpad-plan launchpad-apply vending-plan vending-apply"
 
+if [[ -n $top_display ]]; then
+  top_where="ID $top (exists, display name: $top_display)"
+else
+  top_where="ID $top (new), under ${parent:-the tenant root}"
+fi
+
 step "Ready"
 cat <<EOF
    Customer          $name ($prefix), tenant $tenant_id, $region
-   Management group  $top_name ($top), under ${parent:-the tenant root}, holding the platform subscriptions ($platform_roles)
+   Management group  $top_where, holding the platform subscriptions ($platform_roles)
    Launchpad         $rg and $st in management ($sub_management)
    Identities        id-$prefix-launchpad-plan, -launchpad-apply, -vending-plan, -vending-apply
    GitHub            $repo: environments launchpad-plan and launchpad-apply, the Apps' variables and secrets
@@ -346,14 +374,12 @@ $DRY_RUN || confirm "Go ahead?" || die "Nothing was changed."
 
 step "1. The top management group"
 
-current_display=$(az account management-group show --name "$top" --query displayName -o tsv --only-show-errors 2>/dev/null || true)
-if [[ $current_display == "$top_name" ]]; then
+# By its ID only. An existing group keeps its display name; a new one gets its ID as display name, which can be
+# changed in the portal at any time.
+if az account management-group show --name "$top" --only-show-errors >/dev/null 2>&1; then
   ok "$top exists"
-elif [[ -n $current_display ]]; then
-  change "display name of $top: $current_display -> $top_name" \
-    az account management-group update --name "$top" --display-name "$top_name" --only-show-errors
 else
-  args=(--name "$top" --display-name "$top_name")
+  args=(--name "$top")
   [[ -n $parent ]] && args+=(--parent "$parent")
   change "management group $top" az account management-group create "${args[@]}" --only-show-errors ||
     die "Could not create $top. Creating a management group may need rights at the tenant root: as a Global Administrator, turn on access management for Azure resources (Entra ID, Properties), sign in again, and run this again."
@@ -685,7 +711,7 @@ name: "$name"
 prefix: $(printf '%-26s' "\"$prefix\"")# the customer's code in every name (quoted: 42 is a number to YAML)
 tenant_id: $tenant_id
 primary_region: $region
-top_management_group: "$top_name"   # display name, made by launchpad/prepare.sh; its ID: the same, - for spaces
+top_management_group_id: "$top"   # the top management group's ID, not its display name
 ${naming_yaml}
 subscriptions:
   management: $(lower "$sub_management")

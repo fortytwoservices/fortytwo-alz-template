@@ -13,11 +13,11 @@ Read by launchpad, platform and vending. A key added in a later release must be 
 
 | Key | Required | Meaning |
 |---|---|---|
-| `name` | yes | The customer's name. Also the top management group's, unless `top_management_group` gives another |
+| `name` | yes | The customer's name |
 | `prefix` | yes | 2 to 8 lower-case letters and digits: the customer's code in every name. Quote it if it is all digits (`"42"`), or YAML reads a number |
 | `tenant_id` | yes | The Entra tenant |
 | `primary_region` | yes | Where launchpad's and the platform's shared resources go |
-| `top_management_group` | no | The top management group's display name. Default: `name`. Its ID is the same, with hyphens for spaces (`Fortytwo test` → `Fortytwo-test`). `prepare.sh` makes it and writes it here, so a later change of `name` doesn't move it. Everything is built below it |
+| `top_management_group_id` | yes | The top management group's **ID**, not its display name. Everything is built below it. `prepare.sh` asks for it, makes the group if it doesn't exist, and writes it here. Its display name plays no part. Older files gave the display name as `top_management_group`, with the ID the same but hyphens for spaces: that is still read when `top_management_group_id` isn't set |
 | `subscriptions` | yes | `management` and `connectivity`: subscription IDs. `identity` is optional while identity isn't deployed: leave it out, or give a placeholder (`00000000-0000-0000-0000-…`) |
 | `github.organization`, `github.repository` | yes | This repo |
 | `github.plan` | no | `enterprise` (default) or `team`. Team allows no reviewers on environments in private repos |
