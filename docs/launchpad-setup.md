@@ -157,7 +157,7 @@ the GitHub repo and reviewers, and the two Apps' client IDs and key files. Then:
 | 3 | The identities `id-<prefix>-launchpad-plan`, `-launchpad-apply`, `-vending-plan` and `-vending-apply`, and launchpad's federated credentials, on GitHub's immutable subject | The same |
 | 4 | Launchpad's roles (the permissions table above) | Owner on the top group |
 | 5 | Vending's Graph permissions | Global Administrator or Privileged Role Administrator |
-| 6 | The two Apps' repository variables and secrets; the environments `launchpad-plan` and `launchpad-apply` (main only, you as reviewer until launchpad sets them from `customer.yaml`), their variables and `TFPLAN_PASSPHRASE` | Admin of the repo |
+| 6 | The two Apps' repository variables and secrets; the repo deletes a merged pull request's branch; the environments `launchpad-plan` and `launchpad-apply` (main only, you as reviewer until launchpad sets them from `customer.yaml`), their variables and `TFPLAN_PASSPHRASE` | Admin of the repo |
 | 7 | `config/customer.yaml`, from your answers. If it has changed, you see the difference first | — |
 
 - **Safe to run again:** what exists is kept, so after a failure, fix the cause and run it again.
