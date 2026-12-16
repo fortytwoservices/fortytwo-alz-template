@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.15.1](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.15.0...v0.15.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **sync:** accept only a release archive built from main ([f1fa170](https://github.com/fortytwoservices/fortytwo-alz-template/commit/f1fa170ddd0c8964e0456a1b05083c647c7164ae))
+* **sync:** accept only a release archive built from main ([1d2647a](https://github.com/fortytwoservices/fortytwo-alz-template/commit/1d2647a4506005f02d7192517951987b002732e5))
+
 ## [0.15.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.14.0...v0.15.0) (2026-12-16)
 
 
