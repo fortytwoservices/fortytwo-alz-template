@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.14.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.13.0...v0.14.0) (2026-12-16)
+
+
+### ⚠ BREAKING CHANGES
+
+* the read App is gone. FORTYTWO_SOURCE_REPOSITORY must name a public repo. Repos set up with the read App hold a variable FORTYTWO_READ_APP_CLIENT_ID and a secret FORTYTWO_READ_APP_PRIVATE_KEY that nothing uses any more: delete them.
+
+### Features
+
+* **sync:** accept Fortytwo's four docs in a release ([7232984](https://github.com/fortytwoservices/fortytwo-alz-template/commit/723298408543290b9ac63d56dd8feee607caa94a))
+* **sync:** accept Fortytwo's four docs in a release ([3931424](https://github.com/fortytwoservices/fortytwo-alz-template/commit/3931424ee797f653f0db7499622aae2dee85535c))
+* the template is public; Fortytwo's read App is removed ([2989d7c](https://github.com/fortytwoservices/fortytwo-alz-template/commit/2989d7ca884f20871acdce659e60c940d50bc6ea))
+
 ## [0.13.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.12.1...v0.13.0) (2026-12-14)
 
 
