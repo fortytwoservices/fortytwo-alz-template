@@ -95,9 +95,9 @@ so reading its releases needs no access from Fortytwo. The sync uses one GitHub 
 1. **Find the release.** `sync.yml` finds the newest release that is older than `FORTYTWO_SYNC_DELAY_DAYS`, or the
    one asked for by hand. It only moves forward.
 2. **Verify the archive.** It downloads the release archive and checks with `gh attestation verify` that Fortytwo's
-   `release.yml` built it. It also checks that the archive holds only workflows, `.github/config/`, `launchpad/`,
-   `templates/`, Fortytwo's four docs (`docs/configuration.md`, `design.md`, `launchpad-setup.md`, `workflows.md`)
-   and `.fortytwo/release.json`. Other files in `docs/` are the customer's own.
+   `release.yml` built it, in a run from `main`. It also checks that the archive holds only workflows,
+   `.github/config/`, `launchpad/`, `templates/`, Fortytwo's four docs (`docs/configuration.md`, `design.md`,
+   `launchpad-setup.md`, `workflows.md`) and `.fortytwo/release.json`. Other files in `docs/` are the customer's own.
    The list of what may be replaced is in the sync workflow the customer repo already runs. So a release never adds a
    new synced folder in the same release that first allows it: the path goes into `sync.yml` one release before the
    folder ships. (v0.8.0 added `templates/` in one go; internal-dev's sync had to run once from a branch with the new
@@ -118,4 +118,3 @@ Fortytwo's terraform modules in `platform/` and `vending/` are not synced: Depen
 - **To test on a real org:**
   - Dependabot pull requests: does the plan get its OIDC token and its environment's variables?
   - Can a landing zone repo call the platform repo's workflows at `main` once access is allowed?
-  - Does `gh attestation verify` pass with `--signer-workflow` for the release archive?
