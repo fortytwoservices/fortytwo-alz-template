@@ -60,7 +60,6 @@ zone's `all-environments.yml` passes them to each `<env>.yml` too.
   launchpad's first run.
 - `GH_APP_CLIENT_ID` (variable) and `GH_APP_PRIVATE_KEY` (secret): the deploy App, for launchpad and vending.
 - `FORTYTWO_SYNC_APP_CLIENT_ID` and `FORTYTWO_SYNC_APP_PRIVATE_KEY`: the customer's sync App.
-- `FORTYTWO_READ_APP_CLIENT_ID` and `FORTYTWO_READ_APP_PRIVATE_KEY`: Fortytwo's read App, with this customer's key.
 - `FORTYTWO_SYNC_DELAY_DAYS` and `FORTYTWO_SOURCE_REPOSITORY`: optional.
 - `FORTYTWO_SYNC_TEMPLATES`: `false` when the customer keeps its own landing zone template, from
   `fortytwo.sync_templates` in `customer.yaml`, set by launchpad. Default true.
@@ -80,19 +79,14 @@ the workflows, except release-please's, which only Fortytwo's repo uses.
 
 ## Sync
 
-The customer's repo pulls from Fortytwo's repo; Fortytwo has no access to customer repos. Fortytwo's repo is private,
-so the sync uses two GitHub Apps:
+The customer's repo pulls from Fortytwo's repo; Fortytwo has no access to customer repos. Fortytwo's repo is public,
+so reading its releases needs no access from Fortytwo. The sync uses one GitHub App, the customer's own:
 
 | App | Owned by | Installed on | Permissions | Used for |
 |---|---|---|---|---|
-| Sync App | the customer | the customer's repo only | Contents, Pull requests and Workflows (write) | the branch `fortytwo/sync` and its pull request |
-| Read App | Fortytwo | Fortytwo's repo only | Contents and Attestations (read) | reading and verifying releases |
+| Sync App | the customer | the customer's repo only | Contents, Pull requests and Workflows (write) | reading and verifying Fortytwo's public releases; the branch `fortytwo/sync` and its pull request |
 
-- **A read App key for each customer.** Fortytwo generates one per customer and hands it over. When a customer
-  leaves, Fortytwo deletes their key: they keep what they have, and get no more releases.
-- **What the read App can reach:** all of Fortytwo's repo, read-only, and nothing else. Customers may read the whole
-  repo, but the public can't.
-- **Internal repos of Fortytwo's** use the same two Apps as a customer, so they test the customer's path.
+- **Internal repos of Fortytwo's** use the same App setup as a customer, so they test the customer's path.
 
 1. **Find the release.** `sync.yml` finds the newest release that is older than `FORTYTWO_SYNC_DELAY_DAYS`, or the
    one asked for by hand. It only moves forward.
