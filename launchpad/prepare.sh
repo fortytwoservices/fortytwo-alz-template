@@ -570,6 +570,13 @@ if [[ -n $sync_app_key ]]; then
   change "secret FORTYTWO_SYNC_APP_PRIVATE_KEY" gh secret set FORTYTWO_SYNC_APP_PRIVATE_KEY -R "$repo" <"$sync_app_key"
 fi
 
+# A merged pull request's branch is deleted. The sync makes its branch again on each run.
+if [[ $(gh api "repos/$repo" --jq .delete_branch_on_merge 2>/dev/null) == true ]]; then
+  ok "merged branches are deleted"
+else
+  change "delete merged branches" gh api -X PATCH "repos/$repo" -F delete_branch_on_merge=true
+fi
+
 # Made once. Launchpad takes them over and sets their reviewers from customer.yaml, so an existing one is left alone.
 if gh api "repos/$repo/environments/launchpad-plan" >/dev/null 2>&1; then
   ok "environment launchpad-plan exists"
