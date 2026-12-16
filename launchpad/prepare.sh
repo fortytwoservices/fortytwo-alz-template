@@ -336,25 +336,43 @@ gh secret list -R "$repo" --json name --jq '.[].name' >"$tmp/secrets"
 
 # Launchpad's names (launchpad/locals.tf). The state account's name must be free in all of Azure.
 rg=rg-$prefix-launchpad
+
+# Whether $st is free in all of Azure. Asked in management: not in the Azure CLI's default subscription, which may be
+# another one. Says why when it isn't; stops on an error, which never means "taken".
+st_name_free() {
+  local result available message
+  result=$(az storage account check-name -n "$st" --subscription "$sub_management" \
+    --query "[nameAvailable, message]" -o tsv --only-show-errors 2>"$tmp/check-name") ||
+    die "Could not check whether the name $st is free: $(cat "$tmp/check-name")"
+  { read -r available; read -r message; } <<<"$result"
+  [[ $available == true ]] && return
+  note "$st can't be used: $message"
+  return 1
+}
+
+# The name check is Microsoft.Storage's, which answers only in a subscription registered with it. Step 2 registers it in
+# management: until it is, the name is checked there.
+storage_state=$(az provider show -n Microsoft.Storage --subscription "$sub_management" --query registrationState \
+  -o tsv --only-show-errors 2>/dev/null || true)
 step "Launchpad's state account"
+st_checked=false
 while true; do
   default_st=$(yaml_value launchpad.storage_account)
   ask st "State account name: 3 to 24 lower-case letters and digits" "${default_st:-st${prefix}launchpadprod}" '^[a-z0-9]{3,24}$'
+  if [[ $storage_state != Registered ]]; then
+    note "Microsoft.Storage isn't registered in management yet: step 2 registers it, and checks the name then."
+    break
+  fi
   if az storage account show -n "$st" -g "$rg" --subscription "$sub_management" --only-show-errors >/dev/null 2>&1; then
     ok "$st exists in $rg"
+    st_checked=true
     break
   fi
-  # Asked in management, not in the Azure CLI's default subscription, which may be another tenant's.
-  if ! available=$(az storage account check-name -n "$st" --subscription "$sub_management" --query nameAvailable \
-    -o tsv --only-show-errors 2>"$tmp/check-name"); then
-    # Microsoft.Storage may not be registered in management yet: step 2 registers it. The account's creation then
-    # stops if the name is taken.
-    note "Could not check the name in management: $(head -n 1 "$tmp/check-name")"
-    note "Going on with $st: making the account stops if the name is taken."
+  if st_name_free; then
+    st_checked=true
     break
   fi
-  [[ $available == true ]] && break
-  echo "   $st is taken in Azure: choose another."
+  note "Choose another."
 done
 
 mg_id=/providers/Microsoft.Management/managementGroups/$top
@@ -435,6 +453,13 @@ fi
 if az storage account show -n "$st" -g "$rg" --subscription "$sub_management" --only-show-errors >/dev/null 2>&1; then
   ok "$st exists"
 else
+  if ! $st_checked; then # Microsoft.Storage wasn't registered when the name was asked
+    if $DRY_RUN; then
+      note "would check that the name $st is free, once Microsoft.Storage is registered"
+    else
+      st_name_free || die "Run this again and choose another name for the state account."
+    fi
+  fi
   change "state account $st" az storage account create -n "$st" -g "$rg" -l "$region" --subscription "$sub_management" \
     --kind StorageV2 --sku Standard_ZRS --https-only true --min-tls-version TLS1_2 \
     --allow-shared-key-access false --allow-blob-public-access false --allow-cross-tenant-replication false \
