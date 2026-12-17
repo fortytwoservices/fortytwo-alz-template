@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.17.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.16.3...v0.17.0) (2026-12-17)
+
+
+### Features
+
+* every apply waits for approval, also on GitHub Team; apply_on_push chooses whether a push applies ([863f883](https://github.com/fortytwoservices/fortytwo-alz-template/commit/863f883fe190f603ae9dfd15b0ab1109b4101eaa))
+* every apply waits for approval, also on GitHub Team; apply_on_push chooses whether a push applies ([ecbd9dd](https://github.com/fortytwoservices/fortytwo-alz-template/commit/ecbd9dd419f8a8f8b7429c42f783c4324ff206d2))
+
 ## [0.16.3](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.16.2...v0.16.3) (2026-12-17)
 
 
