@@ -42,6 +42,11 @@ module "management" {
   retention_in_days = var.management_log_analytics_workspace.retention_in_days
   daily_quota_gb    = var.management_log_analytics_workspace.daily_quota_gb
 
+  # Private ingestion (monitor.tf): with public_network_access false, machines send only through the private
+  # endpoint. Querying stays public: people query from the portal with their Entra ID rights.
+  public_network_access_for_ingestion = local.public_network_access ? "Enabled" : "Disabled"
+  public_network_access_for_query     = "Enabled"
+
   user_assigned_identity = { name = local.management_names.ama_identity }
   data_collection_rules = {
     change_tracking = { name = local.management_names.change_tracking }

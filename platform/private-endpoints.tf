@@ -5,29 +5,40 @@
 #   private_dns_zones_resource_group_id).
 # - public_network_access false, once those endpoints are there and approved: the services take nothing else.
 #
-# Platform makes no such service yet. One it makes later sets its public access from the settings, and gets its
-# private endpoint from an entry in private_endpoint_services. A key vault, for example:
+# The central workspace's Azure Monitor Private Link Scope is one (monitor.tf). Another service platform makes later
+# sets its public access from the settings, and gets its private endpoint from an entry in
+# private_endpoint_services. A key vault, for example:
 #
 #   resource "azapi_resource" "key_vault" {
 #     ...
 #     body = { properties = merge({ ... }, local.key_vault_network) }
 #   }
-#   private_endpoint_services = {
+#   private_endpoint_services = merge(local.monitor_private_endpoint_services, {
 #     key_vault = { resource_id = local.key_vault_id, service = "key_vault" }
-#   }
+#   })
 #
 # with the vault's ID built from its name (known when planning, so the checks run then), and the vault in
 # service_private_endpoint's depends_on.
 
 locals {
   # The services that get a private endpoint, by key: resource_id, and service, a key of private_link_services.
-  private_endpoint_services = {}
+  private_endpoint_services = local.monitor_private_endpoint_services
 
   # What each kind of service's private endpoint connects to (its group ID) and the Private Link zones it puts its
   # names in. Each zone must be set to true in dns.tf.
   private_link_services = {
     key_vault    = { group_id = "vault", zones = ["privatelink.vaultcore.azure.net"] }
     storage_blob = { group_id = "blob", zones = ["privatelink.blob.core.windows.net"] }
+    azure_monitor = {
+      group_id = "azuremonitor"
+      zones = [
+        "privatelink.monitor.azure.com",
+        "privatelink.oms.opinsights.azure.com",
+        "privatelink.ods.opinsights.azure.com",
+        "privatelink.agentsvc.azure-automation.net",
+        "privatelink.blob.core.windows.net",
+      ]
+    }
   }
 
   # A key vault's network settings, for its body's properties. Microsoft's trusted services, such as Azure Backup,
@@ -203,7 +214,7 @@ resource "azapi_resource" "service_private_endpoint" {
   response_export_values = []
 
   # After the checks, and after every service in private_endpoint_services: their IDs are built from names.
-  depends_on = [terraform_data.private_networking]
+  depends_on = [terraform_data.private_networking, azapi_resource.monitor_private_link_scope]
 }
 
 # The endpoint's names in its zones, with its private addresses.
