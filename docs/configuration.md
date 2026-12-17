@@ -28,9 +28,54 @@ Read by launchpad, platform and vending. A key added in a later release must be 
 | `github.require_approval` | no | true: someone other than its author approves a pull request to `main`. Default true. Replaces `github.required_approvals` (a number), which is still read when this isn't set |
 | `github.admins_bypass` | no | Repository admins may merge without that approval. Default false. Changing it makes the `main` ruleset again: for the seconds in between, `main` is unprotected |
 | `github.landingzone_repository_prefix`, `github.landingzone_repository_suffix` | no | The landing zone repos' names: `<prefix>-<workload>-<suffix>`. No prefix by default; the suffix is `infrastructure` by default. With prefix `alz`: `alz-app1-infrastructure` |
-| `github.runner_labels` | no | The runner labels every workflow runs on: a job runs on a runner that has all of them, for example `[self-hosted, linux, azure]`. Default `[ubuntu-latest]`, GitHub's hosted runners. Launchpad sets it as `RUNS_ON` |
+| `github.runner_labels` | no | The runner labels every workflow runs on, in this repo and in every landing zone repo: a job runs on a runner that has all of them, for example `[self-hosted, linux, azure]`. Default `[ubuntu-latest]`, GitHub's hosted runners. Launchpad sets it as `RUNS_ON` here, vending on each landing zone repo. What a self-hosted runner needs: [workflows.md](workflows.md#self-hosted-runners) |
 | `fortytwo.sync_templates` | no | false: the landing zone template (`templates/`) is the customer's own, and the Fortytwo sync leaves it alone. Default true. Launchpad sets it as `FORTYTWO_SYNC_TEMPLATES` |
+| `state.private_endpoints` | no | true: every state account, launchpad's and each landing zone's, gets a private endpoint in `state.private_endpoint_subnet_id`. Default false. [Private state accounts](#private-state-accounts) |
+| `state.private_endpoint_subnet_id` | with `state.private_endpoints` | The subnet's resource ID: `/subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Network/virtualNetworks/<network>/subnets/<subnet>`. In a subscription below the top management group; the endpoints go in its network's region |
+| `state.private_dns_zone_id` | no | The private DNS zone `privatelink.blob.core.windows.net` the endpoints' names go in. Default: platform's, in the connectivity subscription |
+| `state.public_network_access` | no | false: the state accounts take nothing but their private endpoints. Default true. Needs `state.private_endpoints`, applied first, and self-hosted runners in `github.runner_labels` |
 | `launchpad` | no | `resource_group`, `storage_account` and `location` of what setup steps 4 and 5 made. Default `rg-<prefix>-launchpad`, `st<prefix>launchpadprod`, `primary_region`. `landingzone_identities_resource_group` and `landingzone_state_resource_group`: where vending makes the landing zones' identities and state accounts, default `rg-landingzone-identities-<prefix>-prod` and `rg-landingzone-state-<prefix>-prod` |
+
+### Private state accounts
+
+For when the workflows run on self-hosted runners in the customer's network
+([workflows.md](workflows.md#self-hosted-runners)). The state accounts then get private endpoints, and public access
+goes. Launchpad does its own account, vending each
+landing zone's.
+
+```yaml
+github:
+  runner_labels: [self-hosted, linux]
+state:
+  private_endpoints: true
+  private_endpoint_subnet_id: /subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Network/virtualNetworks/<network>/subnets/<subnet>
+  public_network_access: false
+```
+
+- **The subnet** holds the private endpoints: one address for launchpad's account, one for each landing zone's. The
+  runners must reach it on port 443: from the same network, or through the hub's firewall with a rule that allows it.
+  It must be in a subscription below the top management group, where launchpad has its rights.
+- **The names** go in platform's private DNS zone `privatelink.blob.core.windows.net`, which is linked to the hubs. The
+  runners must resolve through the hub: their network's DNS server is the hub's DNS resolver (platform's
+  `dns_resolver`), or the zone is linked to their network.
+- **Vending's rights:** launchpad gives `vending-apply` a custom role, `<prefix> state private endpoints`, on the subnet
+  and on the zone: to put endpoints in the one and their names in the other. Vending's plan stops until it has it.
+
+**Turning it on, in this order:**
+1. Self-hosted runners that reach the subnet and resolve through the hub, available to this repo and to the landing
+   zone repos (an organization runner group that allows them). Set `github.runner_labels`, and push: launchpad sets
+   `RUNS_ON`. From then on every workflow runs on them, the state accounts still public.
+2. `state.private_endpoints: true` and the subnet, in one pull request. Launchpad makes its account's endpoint and gives
+   vending its role; then run vending (its plan stops until launchpad has applied), which makes one for each landing
+   zone's account.
+3. Check that a runner resolves `<account>.blob.core.windows.net` to the endpoint's private address
+   (`nslookup st<prefix>launchpadprod.blob.core.windows.net`).
+4. `state.public_network_access: false`. Launchpad refuses it while its account has no approved private endpoint, and
+   both refuse it while `github.runner_labels` names only GitHub's hosted runners.
+
+**Afterwards:** nothing outside the network reaches the state: not the portal's storage browser, not a laptop.
+`prepare.sh` still runs, and leaves the state alone. Turning public access back on is `state.public_network_access:
+true`, from a runner; with the runners gone, by hand in the portal (the account's Networking).
 
 ## `landingzones/<workload>/<workload>-<env>.yaml`
 

@@ -146,6 +146,10 @@ resource "azapi_resource" "private_dns_zone_link" {
     properties = {
       virtualNetwork      = { id = module.connectivity.connectivity.regions[each.value.region].hub_virtual_network_id }
       registrationEnabled = false
+      # A Private Link zone answers only for the endpoints in it. A name it doesn't have, such as another tenant's
+      # storage account with a private endpoint of its own (GitHub's, for the workflows' artifacts), is looked up on
+      # the internet instead of failing. The customer's own zones answer for themselves.
+      resolutionPolicy = contains(keys(local.private_link_zones), each.value.zone) ? "NxDomainRedirect" : "Default"
     }
   }
 

@@ -28,6 +28,15 @@ github:
   require_approval: true          # someone other than its author approves a pull request to main
   admins_bypass: false            # repository admins may merge without that approval
   apply_on_push: true             # a push to main plans and applies; false: it only plans, and a person runs the apply
+  # runner_labels: [self-hosted, linux]   # what every workflow runs on. Default: GitHub's hosted ubuntu-latest
+
+# Optional: private state accounts, for self-hosted runners (github.runner_labels) that reach the subnet and resolve
+# privatelink.blob.core.windows.net (docs/configuration.md, "Private state accounts"). Two steps: private endpoints
+# first; public access off once the runners use them.
+# state:
+#   private_endpoints: true        # each state account gets a private endpoint in the subnet below
+#   private_endpoint_subnet_id: /subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Network/virtualNetworks/<network>/subnets/<subnet>
+#   public_network_access: false   # the state accounts take nothing but their private endpoints. Default true
 
 # Optional: the names of what steps 4 and 5 of docs/launchpad-setup.md made, if not rg-<prefix>-launchpad and
 # st<prefix>launchpadprod in primary_region.

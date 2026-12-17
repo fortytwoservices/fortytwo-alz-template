@@ -164,8 +164,8 @@ yaml_value() {
   printf '%s' "$value"
 }
 
-# The lines below a key in config/customer.yaml, as they are, such as each region under network.regions. Lines that
-# are only a comment are left out.
+# The lines below a key in config/customer.yaml, as they are, such as each region under network.regions, or a list's
+# items. Lines that are only a comment are left out.
 yaml_children() {
   [[ -f $config ]] || return 0
   awk -v target="$1" '
@@ -173,7 +173,7 @@ yaml_children() {
       line = $0
       if (line ~ /^[ \t]*(#|$)/) next
       match(line, /^ */); level = RLENGTH / 2
-      if (found) { if (level <= depth) exit; print; next }
+      if (found) { if (level < depth || (level == depth && line !~ /^ *- /)) exit; print; next }
       sub(/[ \t]+#.*/, "", line)
       if (line !~ /:/) next
       key = substr(line, RLENGTH + 1); sub(/:.*/, "", key)
@@ -557,7 +557,12 @@ fi
 # Launchpad's state, empty. Its plan runs as launchpad-plan, which may only read, and Terraform's backend writes an
 # empty state the first time it meets a key, so it is written here: as you, with a data role on the container that is
 # removed again afterwards. Launchpad writes platform's and vending's the same way (_tf-apply.yml, seed_states).
-if $DRY_RUN; then
+public_access=$(az storage account show -n "$st" -g "$rg" --subscription "$sub_management" --query publicNetworkAccess \
+  -o tsv --only-show-errors 2>/dev/null || true)
+if [[ $public_access == Disabled ]]; then
+  # Private (customer.yaml state.public_network_access false): only the runners reach it, and launchpad has run.
+  note "$st takes only its private endpoint: launchpad.tfstate isn't checked from here"
+elif $DRY_RUN; then
   note "would write an empty launchpad.tfstate in the container, if there is none (with a data role for a few minutes)"
 else
   blob=(--auth-mode login --account-name "$st" --container-name launchpad --name launchpad.tfstate --only-show-errors)
@@ -786,8 +791,14 @@ fi
 # Optional settings already in the file, kept as they are.
 runner_labels=$(yaml_value github.runner_labels)
 runner_yaml=""
-[[ -n $runner_labels ]] && runner_yaml="
+if [[ -n $runner_labels ]]; then
+  runner_yaml="
   runner_labels: $runner_labels"
+elif [[ -n $(yaml_children github.runner_labels) ]]; then
+  runner_yaml="
+  runner_labels:
+$(yaml_children github.runner_labels)"
+fi
 for key in landingzone_repository_prefix landingzone_repository_suffix; do
   value=$(yaml_value "github.$key")
   [[ -n $value ]] && runner_yaml="$runner_yaml
@@ -805,6 +816,19 @@ fortytwo_yaml=""
 
 fortytwo:
   sync_templates: $sync_templates          # false: templates/ is ours, and the Fortytwo sync leaves it alone"
+# state: the state accounts' private endpoints and public access (docs/configuration.md), kept as it is.
+state_yaml=""
+state_value=$(yaml_value state)
+if [[ $state_value == "{"* ]]; then
+  state_yaml="
+
+state: $state_value"
+elif [[ -n $(yaml_children state) ]]; then
+  state_yaml="
+
+state:
+$(yaml_children state)"
+fi
 launchpad_yaml=""
 if [[ $st != "st${prefix}launchpadprod" ]]; then
   launchpad_yaml="
@@ -862,7 +886,7 @@ github:
   plan: $gh_plan                # enterprise, or team (no reviewers on environments in private repos)
 ${reviewers_yaml}  require_approval: $(printf '%-14s' "$require_approval")# someone other than its author approves a pull request to main
   admins_bypass: $(printf '%-17s' "$admins_bypass")# repository admins may merge without that approval
-${apply_on_push_yaml}${runner_yaml}${fortytwo_yaml}${launchpad_yaml}
+${apply_on_push_yaml}${runner_yaml}${fortytwo_yaml}${state_yaml}${launchpad_yaml}
 EOF
 
 if $DRY_RUN; then

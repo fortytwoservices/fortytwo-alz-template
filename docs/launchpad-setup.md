@@ -208,6 +208,7 @@ Fortytwo never touches billing, and nothing in the setup creates a subscription.
 | `vending-apply` | Connectivity subscription | `<prefix> landing zone network` (custom): peer the spokes with the hubs, and write the firewall policies' rule collection groups; nothing else |
 | `vending-apply` | `rg-landingzone-identities-<prefix>-prod` (the landing zones' identities) | Contributor |
 | `vending-apply` | `rg-landingzone-state-<prefix>-prod` (the landing zones' state accounts) | Contributor; Storage Blob Data Contributor (to write each landing zone's first, empty state); Role Based Access Control Administrator, limited to assigning the two Storage Blob Data roles |
+| `vending-apply` | With `state.private_endpoints`: the subnet `state.private_endpoint_subnet_id`, and the zone `privatelink.blob.core.windows.net` | `<prefix> state private endpoints` (custom): put a private endpoint in the subnet and its name in the zone; nothing else |
 | `<root>-plan` | Its root's state container | Storage Blob Data Reader |
 | `<root>-apply` | Its root's state container | Storage Blob Data Contributor |
 
