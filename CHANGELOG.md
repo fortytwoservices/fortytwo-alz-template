@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.24.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.23.0...v0.24.0) (2026-12-17)
+
+
+### Features
+
+* **platform:** configurable hub, management and identity ranges ([b111058](https://github.com/fortytwoservices/fortytwo-alz-template/commit/b1110585f1a8a6fc07e14da511cd5ef4e3c6ed2c))
+* **platform:** configurable hub, management and identity ranges ([6b1eac9](https://github.com/fortytwoservices/fortytwo-alz-template/commit/6b1eac96aab929ce0e6eb85b51a39f960f37b00b))
+
 ## [0.23.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.22.0...v0.23.0) (2026-12-17)
 
 
