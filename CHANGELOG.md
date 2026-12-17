@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.21.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.20.0...v0.21.0) (2026-12-17)
+
+
+### Features
+
+* customer.yaml sets github.apply_on_push explicitly ([e21e55a](https://github.com/fortytwoservices/fortytwo-alz-template/commit/e21e55a201382206388a773679674e3062a72360))
+* customer.yaml sets github.apply_on_push explicitly ([9a27fb3](https://github.com/fortytwoservices/fortytwo-alz-template/commit/9a27fb3d94f008e559026f84739467b8f63054ff))
+
 ## [0.20.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.19.0...v0.20.0) (2026-12-17)
 
 
