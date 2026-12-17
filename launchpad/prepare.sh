@@ -281,6 +281,24 @@ ask require_approval "Must someone other than its author approve a pull request 
   "$default_review" '^(true|false)$'
 default_bypass=$(yaml_value github.admins_bypass)
 ask admins_bypass "May repository admins merge without that approval? true or false" "${default_bypass:-false}" '^(true|false)$'
+# github.apply_on_push: one value for launchpad, platform and vending, or one each. One each is kept as it is.
+apply_on_push=$(yaml_value github.apply_on_push)
+apply_on_push_roots=""
+if [[ $apply_on_push == "{"* ]]; then
+  apply_on_push_roots=" $apply_on_push"
+else
+  for root_name in launchpad platform vending; do
+    value=$(yaml_value "github.apply_on_push.$root_name")
+    [[ -n $value ]] && apply_on_push_roots="$apply_on_push_roots
+    $root_name: $value"
+  done
+fi
+if [[ -n $apply_on_push_roots ]]; then
+  note "github.apply_on_push is set for each root in config/customer.yaml: kept as it is"
+else
+  ask apply_on_push "Does a push to main apply, and not only plan? true or false (false: a person runs each apply)" \
+    "${apply_on_push:-true}" '^(true|false)$'
+fi
 
 echo "   The GitHub Apps (docs/launchpad-setup.md, step 2). Enter skips a key that is set already."
 panel "The deploy App: launchpad and vending deploy with it" \
@@ -745,6 +763,17 @@ launchpad:
   storage_account: $st"
 fi
 
+if [[ -n $apply_on_push_roots ]]; then
+  comment="# for each root: false, a push to main only plans, and a person runs the apply"
+  if [[ $apply_on_push_roots == " {"* ]]; then
+    apply_on_push_yaml="  apply_on_push:${apply_on_push_roots}   $comment"
+  else
+    apply_on_push_yaml="  apply_on_push:                  $comment${apply_on_push_roots}"
+  fi
+else
+  apply_on_push_yaml="  apply_on_push: $(printf '%-17s' "$apply_on_push")# a push to main plans and applies; false: it only plans, and a person runs the apply"
+fi
+
 cat >"$tmp/customer.yaml" <<EOF
 # The customer: read by launchpad, platform and vending (docs/configuration.md). Written by launchpad/prepare.sh;
 # yours to change from here on.
@@ -765,7 +794,8 @@ github:
   repository: $gh_repo
   plan: $gh_plan                # enterprise, or team (no reviewers on environments in private repos)
 ${reviewers_yaml}  require_approval: $(printf '%-14s' "$require_approval")# someone other than its author approves a pull request to main
-  admins_bypass: $(printf '%-17s' "$admins_bypass")# repository admins may merge without that approval${runner_yaml}${fortytwo_yaml}${launchpad_yaml}
+  admins_bypass: $(printf '%-17s' "$admins_bypass")# repository admins may merge without that approval
+${apply_on_push_yaml}${runner_yaml}${fortytwo_yaml}${launchpad_yaml}
 EOF
 
 if $DRY_RUN; then
