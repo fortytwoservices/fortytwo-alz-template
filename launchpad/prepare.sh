@@ -252,6 +252,14 @@ ask gh_org "Organization" "$default_org" '^[A-Za-z0-9-]+$'
 ask gh_repo "This repo's name" "$default_name" '^[A-Za-z0-9._-]+$'
 repo=$gh_org/$gh_repo
 gh api "repos/$repo" --jq .permissions.admin 2>/dev/null | grep -q true || die "$gh_user is not an admin of $repo."
+# GitHub's spelling: GitHub ignores case in names, but its OIDC subjects keep it, and Entra ID matches them exactly.
+canonical=$(gh api "repos/$repo" --jq '.owner.login + "/" + .name')
+if [[ $canonical != "$repo" ]]; then
+  note "GitHub spells it $canonical: using that."
+  repo=$canonical
+  gh_org=${repo%%/*}
+  gh_repo=${repo#*/}
+fi
 default_plan=$(yaml_value github.plan)
 ask gh_plan "GitHub plan: enterprise or team" "${default_plan:-enterprise}" '^(enterprise|team)$'
 reviewer_teams=""

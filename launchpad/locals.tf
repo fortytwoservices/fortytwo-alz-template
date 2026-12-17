@@ -61,7 +61,9 @@ locals {
 
   # GitHub's immutable subject, repo:<organization>@<id>/<repository>@<id>, which a renamed or recreated repo doesn't
   # inherit. gh api repos/<organization>/<repository>/actions/oidc/customization/sub prints the prefix GitHub issues.
-  subject_prefix = "repo:${local.organization}@${data.github_organization.this.id}/${local.repository}@${data.github_repository.this.repo_id}"
+  # The names are GitHub's, as it spells them: customer.yaml's may differ in case, which GitHub ignores but Entra ID's
+  # match of the subject doesn't.
+  subject_prefix = "repo:${data.github_organization.this.login}@${data.github_organization.this.id}/${data.github_repository.this.name}@${data.github_repository.this.repo_id}"
 
   # What each environment's workflows read (docs/workflows.md). Each root has its own container in launchpad's account.
   variable_names = ["AZURE_TENANT_ID", "AZURE_SUBSCRIPTION_ID", "AZURE_CLIENT_ID", "TFSTATE_RESOURCE_GROUP", "TFSTATE_STORAGE_ACCOUNT", "TFSTATE_CONTAINER", "TFSTATE_KEY"]
