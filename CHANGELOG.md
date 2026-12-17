@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.18.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.17.1...v0.18.0) (2026-12-17)
+
+
+### Features
+
+* **sync:** accept vending/ in a release ([66c599b](https://github.com/fortytwoservices/fortytwo-alz-template/commit/66c599bf448ec0445ba3c73dbf3634cebd035adc))
+* **sync:** accept vending/ in a release ([a86dd39](https://github.com/fortytwoservices/fortytwo-alz-template/commit/a86dd395051e9bf62e5b240eae6eaec92d6aaec2))
+
 ## [0.17.1](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.17.0...v0.17.1) (2026-12-17)
 
 
