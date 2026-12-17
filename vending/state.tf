@@ -28,9 +28,12 @@ resource "azapi_resource" "state" {
       isLocalUserEnabled           = false
       minimumTlsVersion            = "TLS1_2"
       supportsHttpsTrafficOnly     = true
-      publicNetworkAccess          = "Enabled"
+      # Disabled: only through its private endpoint (private-endpoints.tf).
+      publicNetworkAccess = local.public_network_access ? "Enabled" : "Disabled"
     }
   }
+
+  depends_on = [terraform_data.private_networking]
 }
 
 # Every storage account comes with its blob service, so this sets it rather than creating it.

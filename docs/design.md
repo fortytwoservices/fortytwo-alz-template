@@ -82,6 +82,14 @@ storage account there for each landing zone (each `landingzones/<workload>/<work
 landing zone's one state file, and gives the landing zone's identities their data roles on it. The account's name is the standard one, or a shorter one the landing zone's YAML gives when the
 standard name is too long: Azure checks the name, Terraform doesn't.
 
+**State accounts, and platform's services, can be private,** once the workflows run on self-hosted runners in the
+customer's network (`customer.yaml`: `github.runner_labels`, `private_networking`; `configuration.md`, "Private
+networking"). Each gets a private endpoint in a subnet the customer names, its name in platform's Private Link zone,
+and then no public access. Two steps, because an apply that cut off public access before the runners reached the
+endpoint would lose its own state: endpoints first, public access off once they work. Launchpad does its own account
+and gives vending the right to do each landing zone's; platform does each service it makes with a public endpoint
+(`platform/private-endpoints.tf`), none yet.
+
 ### Naming
 
 Names are written out in each resource: `<abbreviation>-<purpose>-<suffix>`, for example `rg-management-42-prod`.

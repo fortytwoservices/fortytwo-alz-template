@@ -27,6 +27,16 @@ locals {
   admins_bypass      = try(local.github.admins_bypass, false)
   # Every workflow runs on a runner with all these labels. Default: GitHub's hosted runners.
   runner_labels = try(local.github.runner_labels, ["ubuntu-latest"])
+  # Only labels of GitHub's own hosted images (ubuntu-latest, ubuntu-24.04, windows-2025, macos-15-arm64 and so on):
+  # those runners are on the internet, and can't reach a state account without public access.
+  hosted_runners = alltrue([for label in local.runner_labels : can(regex("^(ubuntu|windows|macos)-(latest|[0-9.]+)(-arm|-arm64|-large|-xlarge)?$", label))])
+
+  # Private networking (customer.yaml private_networking, private-endpoints.tf): a private endpoint for each state
+  # account, then no public access. Read with defaults; the checks in private-endpoints.tf refuse what isn't valid.
+  private_networking         = try(coalesce(local.customer.private_networking, {}), {})
+  private_endpoints          = try(tobool(local.private_networking.private_endpoints), false)
+  public_network_access      = try(tobool(local.private_networking.public_network_access), true)
+  private_endpoint_subnet_id = try(tostring(local.private_networking.private_endpoint_subnet_id), "")
   # The sync keeps templates/ (the landing zone template) up to date, unless the customer has made it its own.
   sync_templates = try(local.customer.fortytwo.sync_templates, true)
 
