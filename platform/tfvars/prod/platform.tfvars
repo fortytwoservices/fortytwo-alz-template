@@ -15,8 +15,8 @@ management_log_analytics_workspace = {
   retention_in_days = 30
 }
 
-# One hub, in the primary region. Its addresses come from config/customer.yaml's network: the hub takes the first /22
-# of the region's range, and the rest is for its landing zones.
+# One hub, in the primary region. Its addresses come from config/customer.yaml's network: its connectivity range, or
+# else the first /22 of the region's range; the rest is for its landing zones.
 hubs = {
   swedencentral = {
     firewall = {
@@ -57,3 +57,9 @@ firewall_rules = {
     }
   }
 }
+
+# The management and identity networks' subnets (networks.tf), when customer.yaml's network.regions gives them a
+# range. Left out: one subnet, the whole range.
+# platform_network_subnets = {
+#   "swedencentral/identity" = { domain_controllers = "10.42.2.0/27", servers = "10.42.2.32/27" }
+# }

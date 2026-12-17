@@ -136,6 +136,54 @@ is_address_space() {
   (((((a << 24) | (b << 16) | (c << 8) | d) & ((1 << (32 - bits)) - 1)) == 0))
 }
 
+
+# A range from /8 to /32 with its host bits clear, as numbers: its first address, its size and its prefix length.
+range_numbers() {
+  local octet='(0|[1-9][0-9]{0,2})'
+  [[ $1 =~ ^$octet\.$octet\.$octet\.$octet/([1-9][0-9]?)$ ]] || return 1
+  local a=${BASH_REMATCH[1]} b=${BASH_REMATCH[2]} c=${BASH_REMATCH[3]} d=${BASH_REMATCH[4]} bits=${BASH_REMATCH[5]}
+  ((a <= 255 && b <= 255 && c <= 255 && d <= 255 && bits >= 8 && bits <= 32)) || return 1
+  local first=$(((a << 24) | (b << 16) | (c << 8) | d)) size=$((1 << (32 - bits)))
+  (((first & (size - 1)) == 0)) || return 1
+  echo "$first $size $bits"
+}
+
+# The first /22 of a range, such as 10.42.0.0/22 of 10.42.0.0/16: the hub's range by default.
+first_22() { printf '%s/22' "${1%/*}"; }
+
+# Asks for one of the platform's network ranges, or none: inside the address space, at most max_bits long, and
+# overlapping none of the ranges in taken (space-separated). Sets the variable named var.
+ask_network_range() {
+  local var=$1 question=$2 default=$3 max_bits=$4 taken=$5 given numbers first size bits other ofirst osize
+  local space=($(range_numbers "$address_space"))
+  while true; do
+    ask given "$question" "$default" '^$|^[0-9./]+$' "An IPv4 range, such as 10.42.4.0/24, or - for none."
+    [[ -z $given ]] && { printf -v "$var" '%s' ""; return; }
+    if ! numbers=$(range_numbers "$given"); then
+      echo "   $given is not a range with its host bits clear, such as 10.42.4.0/24."
+      continue
+    fi
+    read -r first size bits <<<"$numbers"
+    if ((bits > max_bits)); then
+      echo "   $given is smaller than a /$max_bits."
+      continue
+    fi
+    if ((first < space[0] || first + size > space[0] + space[1])); then
+      echo "   $given is outside the address space, $address_space."
+      continue
+    fi
+    for other in $taken; do
+      read -r ofirst osize _ <<<"$(range_numbers "$other")"
+      if ((first < ofirst + osize && ofirst < first + size)); then
+        echo "   $given overlaps $other."
+        continue 2
+      fi
+    done
+    printf -v "$var" '%s' "$given"
+    return
+  done
+}
+
 # Inside 10.0.0.0/8, 172.16.0.0/12 or 192.168.0.0/16 (RFC 1918).
 is_private_range() {
   local a=${1%%.*} rest=${1#*.} bits=${1#*/}
@@ -229,8 +277,8 @@ ask tenant_id "Tenant ID" "$(yaml_value tenant_id)" "$GUID" "A tenant ID is a GU
 default_region=$(yaml_value primary_region)
 ask region "Primary region" "${default_region:-norwayeast}" '^[a-z0-9]+$'
 [[ -n $(az account list-locations --query "[?name=='$region'].name" -o tsv) ]] || die "$region is not an Azure region."
-# The address space: one range for every network in Azure. Each region's hub takes the first /22 of its part (all of
-# it, until network.regions splits it), and every landing zone's address space must be inside it.
+# The address space: one range for every network in Azure. By default each region's hub takes the first /22 of its
+# part (all of it, until network.regions splits it); every landing zone's address space must be inside it.
 default_space=$(yaml_value network.address_space)
 echo "   The address space: one range for every network in Azure, in every region: the hubs and all landing zones."
 echo "   It must not overlap on-premises, or any other network it will be connected to. For example 10.42.0.0/16."
@@ -295,6 +343,23 @@ done
 [[ $(lower "$sub_management") != $(lower "$sub_connectivity") ]] &&
   [[ -z $sub_identity || ($(lower "$sub_identity") != $(lower "$sub_management") && $(lower "$sub_identity") != $(lower "$sub_connectivity")) ]] ||
   die "Management, connectivity and identity must be different subscriptions."
+
+# The hub's, management's and identity's ranges in primary_region (network.regions, the long form). Asked only while
+# customer.yaml has no network.regions: once it has, it is kept as it is, and they are set there.
+hub_range="" management_range="" identity_range=""
+if [[ -z $(yaml_value network.regions) && -z $(yaml_children network.regions) ]]; then
+  echo "   The platform's networks in $region, each inside $address_space. Enter keeps the default; - for none."
+  ask_network_range hub_range "Hub (connectivity) range, a /24 or larger" "$(first_22 "$address_space")" 24 ""
+  [[ $hub_range == "$(first_22 "$address_space")" ]] && hub_range=""   # the default: not written
+  [[ -n $hub_range ]] || note "the hub takes $(first_22 "$address_space"), the first /22 of the address space"
+  ask_network_range management_range "Management network range (- for none)" "" 29 "${hub_range:-$(first_22 "$address_space")}"
+  if [[ -n $sub_identity ]]; then
+    ask_network_range identity_range "Identity network range (- for none)" "" 29 \
+      "${hub_range:-$(first_22 "$address_space")} $management_range"
+  fi
+else
+  note "network.regions in customer.yaml is kept as it is: the hub, management and identity ranges are set there"
+fi
 
 step "GitHub"
 ask gh_org "Organization" "$default_org" '^[A-Za-z0-9-]+$'
@@ -848,17 +913,29 @@ else
   apply_on_push_yaml="  apply_on_push: $(printf '%-17s' "$apply_on_push")# a push to main plans and applies; false: it only plans, and a person runs the apply"
 fi
 
-# network.regions, each region's part of the address space, is kept as it is. Until there is one, an example.
+# network.regions, each region's part of the address space, is kept as it is. Until there is one: the ranges just
+# given, in primary_region's long form, or an example.
 regions=$(yaml_value network.regions)
-regions_comment="# each region's part: its hub takes the first /22, its landing zones the rest"
+regions_comment="# each region's part: a range, or range, connectivity, management and identity (docs/configuration.md)"
 if [[ $regions == "{"* ]]; then
   regions_yaml="  regions: $regions   $regions_comment"
 elif [[ -n $(yaml_children network.regions) ]]; then
   regions_yaml="  regions:                        $regions_comment
 $(yaml_children network.regions)"
+elif [[ -n $hub_range$management_range$identity_range ]]; then
+  regions_yaml="  regions:                        $regions_comment
+    $region:   # range: all of address_space, as the only region"
+  [[ -n $hub_range ]] && regions_yaml+="
+      connectivity: $(printf '%-18s' "$hub_range")# the hub"
+  [[ -n $management_range ]] && regions_yaml+="
+      management: $(printf '%-20s' "$management_range")# the management network"
+  [[ -n $identity_range ]] && regions_yaml+="
+      identity: $(printf '%-22s' "$identity_range")# the identity network"
 else
   regions_yaml="  # regions:                      # each region's part, with hubs in more than one. Without it, $region has it all
-  #   $region: <part of address_space>   # its hub takes the first /22, its landing zones the rest"
+  #   $region: <part of address_space>   # its hub takes the first /22, its landing zones the rest
+  #   or, to set the hub's, management's and identity's ranges:
+  #   $region: { range: <part of address_space>, connectivity: <hub>, management: <range>, identity: <range> }"
 fi
 
 cat >"$tmp/customer.yaml" <<EOF

@@ -312,7 +312,7 @@ directly with the providers, mostly `azapi_resource`.
 | Root | Modules | Written directly |
 |---|---|---|
 | `launchpad/` | None | Identities, state, roles and resource groups (azapi); the repo's environments, variables, secrets and ruleset (GitHub provider) |
-| `platform/` | `Azure/avm-ptn-alz/azurerm` 0.24.0: management groups and ALZ policies, from the ALZ library `platform/alz` 2026.10.0 with Fortytwo's additions in `platform/lib/`. `az-tf-mlz-management` v0.2.0: Log Analytics, the data collection rules and the identity the ALZ policies use. `az-tf-mlz-connectivity-hub` v0.1.0: each hub's VNet, firewall, gateways, bastion and DNS resolver | Private DNS zones (`dns.tf`), firewall rule collection groups (`firewall.tf`) |
+| `platform/` | `Azure/avm-ptn-alz/azurerm` 0.24.0: management groups and ALZ policies, from the ALZ library `platform/alz` 2026.10.0 with Fortytwo's additions in `platform/lib/`. `az-tf-mlz-management` v0.2.0: Log Analytics, the data collection rules and the identity the ALZ policies use. `az-tf-mlz-connectivity-hub` v0.1.0: each hub's VNet, firewall, gateways, bastion and DNS resolver | Private DNS zones (`dns.tf`), firewall rule collection groups (`firewall.tf`), the management and identity networks (`networks.tf`) |
 | `vending/` | `Azure/avm-ptn-alz-sub-vending/azure` 0.4.0: subscription placement and tags, the spoke VNet, its NSGs and route tables, and the hub peering | Identities, state accounts, role assignments, the firewall rule collection group (azapi); Entra groups (azuread); the landing zone repos (GitHub provider) |
 | Landing zone repo (`templates/landingzone/`) | None | The landing zone team's own code, with azapi, azurerm and azuread |
 
@@ -320,8 +320,8 @@ directly with the providers, mostly `azapi_resource`.
 `-nat-gateway`, `-public-ip`, `-virtual-network-gateway` and `-interfaces`, and AVM's virtual network, Private Link
 DNS zones, naming and regions modules. `az-tf-mlz-management` calls `az-tf-mlz-user-assigned-identity`.
 
-Not built yet: the management and identity networks, peered with their hub. They are planned in `platform/`
-(`networks.tf`) with AVM's `avm-res-network-virtualnetwork` and its peering submodule.
+The management and identity networks (`networks.tf`) are made with azapi directly, like the private DNS zones: a
+network in each region whose range `customer.yaml`'s `network.regions` gives, peered with its hub both ways.
 
 Names are written out in each resource, with the suffixes in `naming.tf` (section 3): no naming module and no
 `azurecaf` provider. Platform and vending share a repo: vending finds platform's resources by name with data sources,
