@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.23.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.22.0...v0.23.0) (2026-12-17)
+
+
+### Features
+
+* private networking for the state accounts and platform's services, for self-hosted runners ([b905d22](https://github.com/fortytwoservices/fortytwo-alz-template/commit/b905d224f434a7626b81744a9f97302f337d781f))
+* private state accounts, for self-hosted runners ([9242dc6](https://github.com/fortytwoservices/fortytwo-alz-template/commit/9242dc6d6fb0bb29e7a45c758e6a336c6ae1f9e9))
+* private_networking, for the state accounts and platform's services ([e95c70f](https://github.com/fortytwoservices/fortytwo-alz-template/commit/e95c70f6b51dc57c92d226a75ed73c5361ac7656))
+
 ## [0.22.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.21.0...v0.22.0) (2026-12-17)
 
 
