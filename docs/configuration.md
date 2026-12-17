@@ -30,52 +30,59 @@ Read by launchpad, platform and vending. A key added in a later release must be 
 | `github.landingzone_repository_prefix`, `github.landingzone_repository_suffix` | no | The landing zone repos' names: `<prefix>-<workload>-<suffix>`. No prefix by default; the suffix is `infrastructure` by default. With prefix `alz`: `alz-app1-infrastructure` |
 | `github.runner_labels` | no | The runner labels every workflow runs on, in this repo and in every landing zone repo: a job runs on a runner that has all of them, for example `[self-hosted, linux, azure]`. Default `[ubuntu-latest]`, GitHub's hosted runners. Launchpad sets it as `RUNS_ON` here, vending on each landing zone repo. What a self-hosted runner needs: [workflows.md](workflows.md#self-hosted-runners) |
 | `fortytwo.sync_templates` | no | false: the landing zone template (`templates/`) is the customer's own, and the Fortytwo sync leaves it alone. Default true. Launchpad sets it as `FORTYTWO_SYNC_TEMPLATES` |
-| `state.private_endpoints` | no | true: every state account, launchpad's and each landing zone's, gets a private endpoint in `state.private_endpoint_subnet_id`. Default false. [Private state accounts](#private-state-accounts) |
-| `state.private_endpoint_subnet_id` | with `state.private_endpoints` | The subnet's resource ID: `/subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Network/virtualNetworks/<network>/subnets/<subnet>`. In a subscription below the top management group; the endpoints go in its network's region |
-| `state.private_dns_zone_id` | no | The private DNS zone `privatelink.blob.core.windows.net` the endpoints' names go in. Default: platform's, in the connectivity subscription |
-| `state.public_network_access` | no | false: the state accounts take nothing but their private endpoints. Default true. Needs `state.private_endpoints`, applied first, and self-hosted runners in `github.runner_labels` |
+| `private_networking.private_endpoints` | no | true: every state account, launchpad's and each landing zone's, and each service platform makes with a public endpoint, gets a private endpoint in `private_endpoint_subnet_id`. Default false. [Private networking](#private-networking) |
+| `private_networking.private_endpoint_subnet_id` | with `private_endpoints` | The subnet's resource ID: `/subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Network/virtualNetworks/<network>/subnets/<subnet>`. In a subscription below the top management group; the endpoints go in its network's region |
+| `private_networking.private_dns_zones_resource_group_id` | no | The resource group of the Private Link zones the endpoints' names go in (`privatelink.blob.core.windows.net` and the others): `/subscriptions/<id>/resourceGroups/<group>`. Default: platform's, in the connectivity subscription |
+| `private_networking.public_network_access` | no | false: the state accounts and platform's services take nothing but their private endpoints. Default true. Needs `private_endpoints`, applied first, and self-hosted runners in `github.runner_labels` |
 | `launchpad` | no | `resource_group`, `storage_account` and `location` of what setup steps 4 and 5 made. Default `rg-<prefix>-launchpad`, `st<prefix>launchpadprod`, `primary_region`. `landingzone_identities_resource_group` and `landingzone_state_resource_group`: where vending makes the landing zones' identities and state accounts, default `rg-landingzone-identities-<prefix>-prod` and `rg-landingzone-state-<prefix>-prod` |
 
-### Private state accounts
+### Private networking
 
 For when the workflows run on self-hosted runners in the customer's network
-([workflows.md](workflows.md#self-hosted-runners)). The state accounts then get private endpoints, and public access
-goes. Launchpad does its own account, vending each
-landing zone's.
+([workflows.md](workflows.md#self-hosted-runners)). What has a public endpoint then gets a private endpoint, and its
+public access goes:
+- **The state accounts:** launchpad does its own account, vending each landing zone's.
+- **Platform's services:** each service platform makes with a public endpoint follows the same settings
+  (`platform/private-endpoints.tf`). Platform makes none yet; a key vault, when it comes, gets its endpoint in
+  `privatelink.vaultcore.azure.net` and its public access from here.
+
+The landing zones' own resources aren't covered: the ALZ policies on `corp` deny their public endpoints and register
+their private endpoints' names in platform's zones.
 
 ```yaml
 github:
   runner_labels: [self-hosted, linux]
-state:
+private_networking:
   private_endpoints: true
   private_endpoint_subnet_id: /subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Network/virtualNetworks/<network>/subnets/<subnet>
   public_network_access: false
 ```
 
-- **The subnet** holds the private endpoints: one address for launchpad's account, one for each landing zone's. The
-  runners must reach it on port 443: from the same network, or through the hub's firewall with a rule that allows it.
-  It must be in a subscription below the top management group, where launchpad has its rights.
-- **The names** go in platform's private DNS zone `privatelink.blob.core.windows.net`, which is linked to the hubs. The
-  runners must resolve through the hub: their network's DNS server is the hub's DNS resolver (platform's
-  `dns_resolver`), or the zone is linked to their network.
+- **The subnet** holds the private endpoints: one address for each. The runners must reach it on port 443: from the
+  same network, or through the hub's firewall with a rule that allows it. It must be in a subscription below the top
+  management group, where launchpad and platform have their rights.
+- **The names** go in platform's Private Link zones, such as `privatelink.blob.core.windows.net`, which are linked to
+  the hubs; or in those of another resource group, `private_dns_zones_resource_group_id`. The runners must resolve
+  through the hub: their network's DNS server is the hub's DNS resolver (platform's `dns_resolver`), or the zones are
+  linked to their network.
 - **Vending's rights:** launchpad gives `vending-apply` a custom role, `<prefix> state private endpoints`, on the subnet
-  and on the zone: to put endpoints in the one and their names in the other. Vending's plan stops until it has it.
+  and on the blob zone: to put endpoints in the one and their names in the other. Vending's plan stops until it has it.
 
 **Turning it on, in this order:**
 1. Self-hosted runners that reach the subnet and resolve through the hub, available to this repo and to the landing
    zone repos (an organization runner group that allows them). Set `github.runner_labels`, and push: launchpad sets
-   `RUNS_ON`. From then on every workflow runs on them, the state accounts still public.
-2. `state.private_endpoints: true` and the subnet, in one pull request. Launchpad makes its account's endpoint and gives
+   `RUNS_ON`. From then on every workflow runs on them, everything still public.
+2. `private_endpoints: true` and the subnet, in one pull request. Launchpad makes its account's endpoint and gives
    vending its role; then run vending (its plan stops until launchpad has applied), which makes one for each landing
-   zone's account.
+   zone's account, and platform, which makes its services'.
 3. Check that a runner resolves `<account>.blob.core.windows.net` to the endpoint's private address
    (`nslookup st<prefix>launchpadprod.blob.core.windows.net`).
-4. `state.public_network_access: false`. Launchpad refuses it while its account has no approved private endpoint, and
-   both refuse it while `github.runner_labels` names only GitHub's hosted runners.
+4. `public_network_access: false`. Launchpad and platform refuse it while their endpoints aren't there and approved,
+   and all three refuse it while `github.runner_labels` names only GitHub's hosted runners.
 
 **Afterwards:** nothing outside the network reaches the state: not the portal's storage browser, not a laptop.
-`prepare.sh` still runs, and leaves the state alone. Turning public access back on is `state.public_network_access:
-true`, from a runner; with the runners gone, by hand in the portal (the account's Networking).
+`prepare.sh` still runs, and leaves the state alone. Turning public access back on is `public_network_access: true`,
+from a runner; with the runners gone, by hand in the portal (the account's Networking).
 
 ## `landingzones/<workload>/<workload>-<env>.yaml`
 

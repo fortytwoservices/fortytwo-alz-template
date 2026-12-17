@@ -560,7 +560,7 @@ fi
 public_access=$(az storage account show -n "$st" -g "$rg" --subscription "$sub_management" --query publicNetworkAccess \
   -o tsv --only-show-errors 2>/dev/null || true)
 if [[ $public_access == Disabled ]]; then
-  # Private (customer.yaml state.public_network_access false): only the runners reach it, and launchpad has run.
+  # Private (customer.yaml private_networking.public_network_access false): only the runners reach it.
   note "$st takes only its private endpoint: launchpad.tfstate isn't checked from here"
 elif $DRY_RUN; then
   note "would write an empty launchpad.tfstate in the container, if there is none (with a data role for a few minutes)"
@@ -816,18 +816,18 @@ fortytwo_yaml=""
 
 fortytwo:
   sync_templates: $sync_templates          # false: templates/ is ours, and the Fortytwo sync leaves it alone"
-# state: the state accounts' private endpoints and public access (docs/configuration.md), kept as it is.
-state_yaml=""
-state_value=$(yaml_value state)
-if [[ $state_value == "{"* ]]; then
-  state_yaml="
+# private_networking: private endpoints and public access (docs/configuration.md), kept as it is.
+private_yaml=""
+private_value=$(yaml_value private_networking)
+if [[ $private_value == "{"* ]]; then
+  private_yaml="
 
-state: $state_value"
-elif [[ -n $(yaml_children state) ]]; then
-  state_yaml="
+private_networking: $private_value"
+elif [[ -n $(yaml_children private_networking) ]]; then
+  private_yaml="
 
-state:
-$(yaml_children state)"
+private_networking:
+$(yaml_children private_networking)"
 fi
 launchpad_yaml=""
 if [[ $st != "st${prefix}launchpadprod" ]]; then
@@ -886,7 +886,7 @@ github:
   plan: $gh_plan                # enterprise, or team (no reviewers on environments in private repos)
 ${reviewers_yaml}  require_approval: $(printf '%-14s' "$require_approval")# someone other than its author approves a pull request to main
   admins_bypass: $(printf '%-17s' "$admins_bypass")# repository admins may merge without that approval
-${apply_on_push_yaml}${runner_yaml}${fortytwo_yaml}${state_yaml}${launchpad_yaml}
+${apply_on_push_yaml}${runner_yaml}${fortytwo_yaml}${private_yaml}${launchpad_yaml}
 EOF
 
 if $DRY_RUN; then

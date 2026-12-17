@@ -33,7 +33,7 @@ resource "azapi_resource" "state" {
     }
   }
 
-  depends_on = [terraform_data.private_state]
+  depends_on = [terraform_data.private_networking]
 }
 
 # Every storage account comes with its blob service, so this sets it rather than creating it.

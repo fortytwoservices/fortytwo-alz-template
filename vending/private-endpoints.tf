@@ -1,16 +1,16 @@
-# Private state accounts (customer.yaml state; docs/configuration.md, "Private state accounts"), as launchpad's
-# (launchpad/private-endpoints.tf):
-# - state.private_endpoints: each landing zone's state account gets a private endpoint in
-#   state.private_endpoint_subnet_id, its name in the Private Link zone privatelink.blob.core.windows.net. Launchpad
-#   gives vending-apply the right to, on that subnet and zone only: a plan stops while it hasn't yet.
-# - state.public_network_access false: the accounts take nothing but their private endpoints. The landing zone repos'
+# Private networking for the state accounts (customer.yaml private_networking; docs/configuration.md, "Private
+# networking"), as launchpad's (launchpad/private-endpoints.tf):
+# - private_endpoints: each landing zone's state account gets a private endpoint in private_endpoint_subnet_id, its
+#   name in the Private Link zone privatelink.blob.core.windows.net. Launchpad gives vending-apply the right to, on
+#   that subnet and zone only: a plan stops while it hasn't yet.
+# - public_network_access false: the accounts take nothing but their private endpoints. The landing zone repos'
 #   workflows then run on self-hosted runners that reach the subnet (RUNS_ON, github.runner_labels).
 
 locals {
-  state_settings             = try(coalesce(local.customer.state, {}), {})
-  private_endpoints          = try(tobool(local.state_settings.private_endpoints), false)
-  public_network_access      = try(tobool(local.state_settings.public_network_access), true)
-  private_endpoint_subnet_id = try(tostring(local.state_settings.private_endpoint_subnet_id), "")
+  private_networking         = try(coalesce(local.customer.private_networking, {}), {})
+  private_endpoints          = try(tobool(local.private_networking.private_endpoints), false)
+  public_network_access      = try(tobool(local.private_networking.public_network_access), true)
+  private_endpoint_subnet_id = try(tostring(local.private_networking.private_endpoint_subnet_id), "")
   private_endpoint_subnet_ok = can(regex("(?i)^/subscriptions/[0-9a-f-]{36}/resourceGroups/[^/]+/providers/Microsoft\\.Network/virtualNetworks/[^/]+/subnets/[^/]+$", local.private_endpoint_subnet_id))
   # Where the subnet isn't given (and nothing uses them: count 0), IDs of the right form all the same, as the
   # provider checks the form.
@@ -20,12 +20,14 @@ locals {
   runner_labels  = try(local.customer.github.runner_labels, ["ubuntu-latest"])
   hosted_runners = alltrue([for label in local.runner_labels : can(regex("^(ubuntu|windows|macos)-(latest|[0-9.]+)(-arm|-arm64|-large|-xlarge)?$", label))])
 
-  # The zone: state.private_dns_zone_id, or platform's, found in connectivity by its name.
-  private_dns_zone_setting = try(tostring(local.state_settings.private_dns_zone_id), "")
-  private_dns_zone_found   = try(data.azapi_resource_list.blob_zones[0].output.zones, [])
-  private_dns_zone_id = local.private_dns_zone_setting != "" ? local.private_dns_zone_setting : try(coalesce(
-    one([for id in local.private_dns_zone_found : id if strcontains(lower(id), "/resourcegroups/rg-privatedns-")]),
-    local.private_dns_zone_found[0],
+  # The zone: the one in private_dns_zones_resource_group_id, or platform's, found in connectivity by its name.
+  private_dns_zones_setting = trimsuffix(try(tostring(local.private_networking.private_dns_zones_resource_group_id), ""), "/")
+  private_dns_zones_ok      = local.private_dns_zones_setting == "" || can(regex("(?i)^/subscriptions/[0-9a-f-]{36}/resourceGroups/[^/]+$", local.private_dns_zones_setting))
+  private_dns_zone_found    = try(data.azapi_resource_list.blob_zones[0].output.zones, [])
+  private_dns_zone_id = local.private_dns_zones_setting != "" ? (local.private_dns_zones_ok
+    ? "${local.private_dns_zones_setting}/providers/Microsoft.Network/privateDnsZones/privatelink.blob.core.windows.net" : "") : try(coalesce(
+      one([for id in local.private_dns_zone_found : id if strcontains(lower(id), "/resourcegroups/rg-privatedns-")]),
+      local.private_dns_zone_found[0],
   ), "")
 
   # Launchpad's custom role for vending-apply on the subnet and the zone, by its ID.
@@ -59,7 +61,7 @@ data "azapi_resource" "private_endpoint_network" {
 }
 
 data "azapi_resource_list" "blob_zones" {
-  count = local.private_endpoints && local.private_dns_zone_setting == "" ? 1 : 0
+  count = local.private_endpoints && local.private_dns_zones_setting == "" ? 1 : 0
 
   type      = "Microsoft.Network/privateDnsZones@2024-06-01"
   parent_id = local.connectivity
@@ -96,40 +98,44 @@ data "azapi_resource_list" "private_endpoints_rights" {
 }
 
 # The settings, checked before anything is planned.
-resource "terraform_data" "private_state" {
+resource "terraform_data" "private_networking" {
   input = { private_endpoints = local.private_endpoints, public_network_access = local.public_network_access }
 
   lifecycle {
     precondition {
       condition = alltrue([
-        can(tobool(try(local.state_settings.private_endpoints, false))),
-        can(tobool(try(local.state_settings.public_network_access, true))),
+        can(tobool(try(local.private_networking.private_endpoints, false))),
+        can(tobool(try(local.private_networking.public_network_access, true))),
       ])
-      error_message = "customer.yaml: state.private_endpoints and state.public_network_access are true or false."
+      error_message = "customer.yaml: private_networking.private_endpoints and private_networking.public_network_access are true or false."
     }
     precondition {
       condition     = !local.private_endpoints || local.private_endpoint_subnet_ok
-      error_message = "customer.yaml: state.private_endpoints needs state.private_endpoint_subnet_id, a subnet's resource ID: /subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Network/virtualNetworks/<network>/subnets/<subnet>."
+      error_message = "customer.yaml: private_networking.private_endpoints needs private_networking.private_endpoint_subnet_id, a subnet's resource ID: /subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Network/virtualNetworks/<network>/subnets/<subnet>."
     }
     precondition {
       condition     = !local.private_endpoints || !local.private_endpoint_subnet_ok || try(data.azapi_resource.private_endpoint_subnet[0].exists, false)
-      error_message = "customer.yaml: state.private_endpoint_subnet_id, ${local.private_endpoint_subnet_id}, doesn't exist, or vending-plan can't read it: the subnet must be in a subscription below ${local.top_id}."
+      error_message = "customer.yaml: private_networking.private_endpoint_subnet_id, ${local.private_endpoint_subnet_id}, doesn't exist, or vending-plan can't read it: the subnet must be in a subscription below ${local.top_id}."
     }
     precondition {
-      condition     = !local.private_endpoints || try(data.azapi_resource.private_dns_zone[0].exists, false)
-      error_message = local.private_dns_zone_setting != "" ? "customer.yaml: state.private_dns_zone_id, ${local.private_dns_zone_setting}, doesn't exist, or vending-plan can't read it." : "No private DNS zone privatelink.blob.core.windows.net in the connectivity subscription: platform makes it (platform/dns.tf), or give another in state.private_dns_zone_id."
+      condition     = local.private_dns_zones_ok
+      error_message = "customer.yaml: private_networking.private_dns_zones_resource_group_id, ${local.private_dns_zones_setting}, isn't a resource group's ID: /subscriptions/<id>/resourceGroups/<group>."
+    }
+    precondition {
+      condition     = !local.private_endpoints || !local.private_dns_zones_ok || try(data.azapi_resource.private_dns_zone[0].exists, false)
+      error_message = local.private_dns_zones_setting != "" ? "customer.yaml: private_networking.private_dns_zones_resource_group_id has no zone privatelink.blob.core.windows.net (${local.private_dns_zone_id}), or vending-plan can't read it." : "No private DNS zone privatelink.blob.core.windows.net in the connectivity subscription: platform makes it (platform/dns.tf), or give the resource group of another in private_networking.private_dns_zones_resource_group_id."
     }
     precondition {
       condition     = !local.private_endpoints || length(local.private_endpoints_rights) == 0 || alltrue(values(local.private_endpoints_rights))
-      error_message = "vending-apply hasn't the right yet to put private endpoints in state.private_endpoint_subnet_id and their names in the zone: launchpad gives it (\"${local.prefix} state private endpoints\"). Run launchpad, then vending again."
+      error_message = "vending-apply hasn't the right yet to put private endpoints in private_networking.private_endpoint_subnet_id and their names in the zone: launchpad gives it (\"${local.prefix} state private endpoints\"). Run launchpad, then vending again."
     }
     precondition {
       condition     = local.public_network_access || local.private_endpoints
-      error_message = "customer.yaml: state.public_network_access false needs state.private_endpoints true: without them, nothing could reach the state accounts."
+      error_message = "customer.yaml: private_networking.public_network_access false needs private_networking.private_endpoints true: without them, nothing could reach the state accounts."
     }
     precondition {
       condition     = local.public_network_access || !local.hosted_runners
-      error_message = "customer.yaml: state.public_network_access false needs github.runner_labels: self-hosted runners that reach the private endpoints. GitHub's hosted runners (${join(", ", local.runner_labels)}) can't."
+      error_message = "customer.yaml: private_networking.public_network_access false needs github.runner_labels: self-hosted runners that reach the private endpoints. GitHub's hosted runners (${join(", ", local.runner_labels)}) can't."
     }
   }
 }
@@ -163,7 +169,7 @@ resource "azapi_resource" "state_private_endpoint" {
 
   response_export_values = []
 
-  depends_on = [terraform_data.private_state]
+  depends_on = [terraform_data.private_networking]
 }
 
 # Each endpoint's name in the zone: <account>.privatelink.blob.core.windows.net, its private address.

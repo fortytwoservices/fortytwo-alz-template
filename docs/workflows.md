@@ -94,7 +94,7 @@ with those labels: `RUNS_ON`, above. The runners are the customer's; Fortytwo's 
   (`releases.hashicorp.com`, `registry.terraform.io`) and to Azure (`login.microsoftonline.com`, `management.azure.com`,
   `graph.microsoft.com`). From a spoke, that is through the hub's firewall: `internet_access` covers it, or rules of
   its own.
-- **With private state accounts** ([configuration.md](configuration.md#private-state-accounts)): port 443 to the
+- **With private networking** ([configuration.md](configuration.md#private-networking)): port 443 to the
   private endpoints' subnet, and DNS through the hub, so that `<account>.blob.core.windows.net` resolves to its private
   address. Platform's Private Link zones fall back to the internet for names they don't hold, so GitHub's artifact
   storage still resolves.
