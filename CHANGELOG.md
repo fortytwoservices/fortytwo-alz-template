@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.22.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.21.0...v0.22.0) (2026-12-17)
+
+
+### Features
+
+* the address space is set in customer.yaml's network ([10bb585](https://github.com/fortytwoservices/fortytwo-alz-template/commit/10bb585a81e439b119ecfe487e25802278bb0ce9))
+* the address space is set in customer.yaml's network ([4761949](https://github.com/fortytwoservices/fortytwo-alz-template/commit/4761949c5a1b70426784053307d4a18ac55082a2))
+
 ## [0.21.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.20.0...v0.21.0) (2026-12-17)
 
 
