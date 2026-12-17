@@ -153,15 +153,6 @@ resource "github_actions_variable" "runs_on" {
   value         = jsonencode(local.runner_labels)
 }
 
-# How an apply is approved (_tf-apply.yml). environment: by the apply environment's reviewers (GitHub Enterprise).
-# rerun: each apply stops before it starts, and someone with write access re-runs the run's failed jobs (GitHub Team,
-# where a private repo's environment can't have reviewers). While it isn't set, applies stop that way too.
-resource "github_actions_variable" "apply_approval" {
-  repository    = local.repository
-  variable_name = "APPLY_APPROVAL"
-  value         = local.team ? "rerun" : "environment"
-}
-
 # false: the sync leaves templates/ alone, and the integrity check doesn't check it.
 resource "github_actions_variable" "sync_templates" {
   repository    = local.repository

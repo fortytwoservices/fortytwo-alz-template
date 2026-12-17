@@ -9,10 +9,10 @@ locals {
   organization = local.github.organization
   repository   = local.github.repository
 
-  # GitHub Team allows no reviewers on an environment in a private repo. There each apply stops before it starts, until
-  # someone re-runs the run's failed jobs (_tf-apply.yml, APPLY_APPROVAL).
+  # GitHub Team allows no reviewers on an environment in a private repo: there an apply runs as soon as it starts, and
+  # github.apply_on_push false makes a person start it.
   team = try(local.github.plan, "enterprise") == "team"
-  # Whether a push to main applies each root, after approval, or only plans it (github.apply_on_push, default true):
+  # Whether a push to main applies each root, or only plans it (github.apply_on_push, default true):
   # one true or false for all three, or one for each.
   apply_on_push = {
     for root in local.roots : root => coalesce(

@@ -172,13 +172,13 @@ the GitHub repo and reviewers, and the two Apps' client IDs and key files. Then:
 **4. Commit `config/customer.yaml` and `platform/lib/architecture_definitions/`, and push them to `main`.** Set
 platform's own settings in `platform/tfvars/prod/platform.tfvars` too: the hubs, their address ranges, the allowed
 regions and the security contact. That starts the first launchpad run.
-1. The workflow Launchpad (`launchpad.yml`) plans in `launchpad-plan`, then waits for approval: on GitHub Enterprise
-   a reviewer of `launchpad-apply`, on GitHub Team a re-run of the run's failed jobs
-   ([workflows.md](workflows.md#approving-an-apply)). On Enterprise this first run asks both ways, as launchpad sets
-   `APPLY_APPROVAL` only in it. Platform and vending don't run yet: they wait for `LAUNCHPAD_READY`.
+1. The workflow Launchpad (`launchpad.yml`) plans in `launchpad-plan`, then applies in `launchpad-apply`: on GitHub
+   Enterprise once a reviewer approves, on GitHub Team straight away. With `github.apply_on_push` false, it only
+   plans: run it by hand with `apply` ([workflows.md](workflows.md#applying)). Platform and vending don't run yet:
+   they wait for `LAUNCHPAD_READY`.
 2. The plan should show imports for what the script made. Everything else is new: this repo's setup, and the
    identities, state, role assignments and GitHub environments for platform and vending.
-3. Approve the apply. From then on, `main` changes only through pull requests.
+3. Approve the apply, or start it. From then on, `main` changes only through pull requests.
 
 **5. Check.**
 - The repo now has the `platform-plan`, `platform-apply`, `vending-plan` and `vending-apply` environments, each with

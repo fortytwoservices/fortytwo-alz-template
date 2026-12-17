@@ -6,8 +6,8 @@
 # changes both, this run leaves the work to that one, so no environment runs twice.
 #
 # Plans in the GitHub environment __WORKLOAD__-__ENVIRONMENT__-plan. Applies in __WORKLOAD__-__ENVIRONMENT__-apply,
-# on main, once approved (the platform repo's _tf-apply.yml): by its reviewers, or on GitHub Team by re-running the
-# run's failed jobs. With apply_on_push false for this environment, a push only plans.
+# on main, once its reviewers approve where it has them (GitHub Enterprise). With apply_on_push false for this
+# environment, a push only plans, and a manual run with apply applies.
 name: __WORKLOAD__ - __ENVIRONMENT__
 run-name: "__WORKLOAD__ - __ENVIRONMENT__ - terraform ${{ inputs.tf_action || (github.event_name == 'push' && 'apply' || 'plan') }} - by @${{ github.actor }}"
 
@@ -102,6 +102,5 @@ jobs:
       environment: __WORKLOAD__-__ENVIRONMENT__
       working_directory: terraform
       runs_on: ${{ vars.RUNS_ON || '["ubuntu-latest"]' }}
-      plan_attempt: ${{ needs.plan.outputs.run_attempt }}
       tf_log_level: ${{ inputs.tf_log_level || 'OFF' }}
     secrets: inherit

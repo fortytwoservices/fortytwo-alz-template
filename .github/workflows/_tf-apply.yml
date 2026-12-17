@@ -6,13 +6,8 @@
 # It applies the reviewed plan file and nothing else. When the state changed after the plan, terraform refuses
 # the plan as stale.
 #
-# Approval. The repository variable APPLY_APPROVAL, set by launchpad (vending in a landing zone repo):
-# - environment: the apply environment's reviewers approve, as GitHub asks when the apply starts (GitHub Enterprise).
-# - rerun, or not set: a private repo's environment can't have reviewers on GitHub Team. So the job approve stops the
-#   run before the apply, and someone with write access approves by re-running the run's failed jobs, from the run's
-#   page. The apply then applies the plan from the first attempt, which they have read: approve passes only when the
-#   plan is from an earlier attempt than its own, so "Re-run all jobs", which plans again, stops again. Not approved,
-#   nothing is applied; the plan is kept 7 days.
+# Whether a push to main applies at all is the caller's: APPLY_ON_PUSH, which _tf-plan.yml passes on. A private repo's
+# environment can have reviewers on GitHub Enterprise only: on GitHub Team, an apply runs as soon as it starts.
 #
 # Variables and secrets: as _tf-plan.yml's. TFPLAN_PASSPHRASE has the same value as on <environment>-plan.
 name: _tf-apply
@@ -46,7 +41,7 @@ on:
         type: boolean
         default: false
       plan_attempt:
-        description: "The run attempt that made the plan: _tf-plan.yml's output run_attempt"
+        description: "Not used any more. Older landing zone workflows still pass it, until vending writes them again."
         required: false
         type: string
         default: "1"
@@ -64,40 +59,9 @@ permissions:
   id-token: write
 
 jobs:
-  approve:
-    name: Approve
-    if: github.ref == 'refs/heads/main' && vars.APPLY_APPROVAL != 'environment'
-    runs-on: ${{ fromJSON(inputs.runs_on) }}
-    timeout-minutes: 5
-    permissions: {}
-    steps:
-      - name: Approval - Re-run failed jobs
-        env:
-          PLAN_ATTEMPT: ${{ inputs.plan_attempt }}
-          ENVIRONMENT: ${{ inputs.environment }}
-        run: |
-          if [[ $PLAN_ATTEMPT != "$GITHUB_RUN_ATTEMPT" ]]; then
-            echo "Approved: re-run by @$GITHUB_TRIGGERING_ACTOR. Applying the plan from attempt $PLAN_ATTEMPT." | tee -a "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          {
-            echo "### Approve the apply: $ENVIRONMENT"
-            echo "1. Read the plan above, in this run's plan for $ENVIRONMENT."
-            echo "2. To apply exactly that plan: **Re-run failed jobs**, at the top of this page."
-            echo ""
-            echo "Not **Re-run all jobs**: that plans again, and stops here again. Not approved, nothing is applied; the"
-            echo "plan is kept 7 days, and refused if the state changes before."
-          } >> "$GITHUB_STEP_SUMMARY"
-          echo "::error title=Waiting for approval::$ENVIRONMENT: read the plan, then re-run the failed jobs to apply it."
-          exit 1
-
   apply:
     name: Apply
-    needs: approve
-    # !cancelled(): approve is skipped where the environment's reviewers approve.
-    if: >-
-      !cancelled() && github.ref == 'refs/heads/main'
-      && (needs.approve.result == 'success' || (needs.approve.result == 'skipped' && vars.APPLY_APPROVAL == 'environment'))
+    if: github.ref == 'refs/heads/main'
     runs-on: ${{ fromJSON(inputs.runs_on) }}
     environment: ${{ inputs.environment }}-apply
     permissions:
