@@ -4,8 +4,9 @@
 > through the sync's pull request. The "Fortytwo synced files integrity check" fails when it differs from the
 > release, and the next sync would replace it. Put your own documentation in other files in `docs/`.
 
-Status: agreed in design discussion 2026-12-07/08. Platform and vending are built and tested in
-`fortytwo-alz-internal-development`, Fortytwo's own tenant, then moved here.
+Status: agreed in design discussion 2026-12-07/08. Platform and vending were built and tested in
+`fortytwo-alz-internal-development`, Fortytwo's own tenant, then moved here. Vending is developed here from then on,
+and reaches internal-development through the sync like any customer.
 Research behind it: "Replicating landing zone IaC to customers" (Fortytwo's internal research report, 2026-12-07).
 
 ## 1. Distribution model
@@ -19,16 +20,20 @@ Research behind it: "Replicating landing zone IaC to customers" (Fortytwo's inte
   with the new release.
   Fortytwo holds no write access to any customer. A compromised Fortytwo GitHub can publish a bad release but
   cannot reach into customer orgs; the customer's PR review, plan, and optional delay are the guard.
-- **What is synced:** `.github/workflows/`, `.github/config/`, `launchpad/`, `templates/` (the landing zone
-  template) and Fortytwo's four docs (`docs/configuration.md`, `design.md`, `launchpad-setup.md`, `workflows.md`),
+- **What is synced:** `.github/workflows/`, `.github/config/`, `launchpad/`, `vending/` (except its `naming.tf`),
+  `templates/` (the landing zone template) and Fortytwo's four docs (`docs/configuration.md`, `design.md`, `launchpad-setup.md`, `workflows.md`),
   so the docs always describe the release the customer runs. They are listed by name: the customer adds its own
   docs as other files in `docs/`. Everything else is a one-time copy at onboarding and belongs to the customer
   afterwards.
 - **The landing zone template's sync can be turned off** (`customer.yaml`: `fortytwo.sync_templates: false`), for a
   customer who makes its own template. The sync then leaves `templates/` as it is, and the integrity check doesn't
   check it.
-- **Module updates come from Dependabot** in the customer repo, which bumps the Fortytwo module refs in
-  `platform/` and `vending/`.
+- **Module updates come from Dependabot** in the customer repo, which bumps the module refs in `platform/`.
+  `vending/`'s modules and providers come with Fortytwo's releases.
+- **Vending is synced, platform isn't.** Vending's code is the product: it reads `config/` and `landingzones/`, and
+  changes together with the workflows, `templates/` and `launchpad/`. Platform is the customer's landing zone: its
+  settings in `platform/tfvars/`, its policy overrides in `platform/lib/`, and its own code beside Fortytwo's
+  modules. A file the customer adds in `vending/` stays theirs: the sync replaces only the files a release listed.
 - **Credentials:** a sync App owned by the customer, created in their org at onboarding and installed on their repo
   only. `GITHUB_TOKEN` cannot push changes under `.github/workflows/`, and pull requests it opens trigger no
   workflows. Fortytwo never holds the App's key.
@@ -41,8 +46,8 @@ launchpad/                         synced     root; own state in its own state a
 config/customer.yaml               one-time   tenant, subscriptions, regions, naming, GitHub org
 landingzones/<workload>/<workload>-<env>.yaml   one-time (examples), then customer
 platform/                          one-time   root: calls Fortytwo connectivity/management/identity modules, plus customer code beside them
-vending/                           one-time   root: reads landingzones/, calls the Fortytwo vending module, plus customer code
-.github/dependabot.yml             one-time   bumps Fortytwo module refs (group them into one PR per root)
+vending/                           synced     root: reads landingzones/ (naming.tf is one-time, as platform's)
+.github/dependabot.yml             one-time   bumps platform/'s module refs
 .fortytwo/release.json             synced     product release and a hash of every synced file
 ```
 
@@ -81,7 +86,7 @@ standard name is too long: Azure checks the name, Terraform doesn't.
 
 Names are written out in each resource: `<abbreviation>-<purpose>-<suffix>`, for example `rg-management-42-prod`.
 There is no naming module.
-- `naming.tf` (one-time, in platform and vending alike) holds the suffixes: `suffix` (`<prefix>-<env>`, `42-prod`)
+- `naming.tf` (one-time, in platform and vending alike: the sync leaves `vending/naming.tf` out) holds the suffixes: `suffix` (`<prefix>-<env>`, `42-prod`)
   and `suffix_region` (`42-prod-swc`, for each region in `region_code`). `name_suffix` picks one, from
   `customer.yaml`'s `naming.region_in_names`: true for a customer in more than one region. That is decided when the
   project starts, because changing it renames everything.
@@ -299,7 +304,7 @@ directly with the providers, mostly `azapi_resource`.
 | Root | Modules | Written directly |
 |---|---|---|
 | `launchpad/` | None | Identities, state, roles and resource groups (azapi); the repo's environments, variables, secrets and ruleset (GitHub provider) |
-| `platform/` | `Azure/avm-ptn-alz/azurerm` 0.22.0: management groups and ALZ policies, from the ALZ library `platform/alz` 2026.10.0 with Fortytwo's additions in `platform/lib/`. `az-tf-mlz-management` v0.2.0: Log Analytics, the data collection rules and the identity the ALZ policies use. `az-tf-mlz-connectivity-hub` v0.1.0: each hub's VNet, firewall, gateways, bastion and DNS resolver | Private DNS zones (`dns.tf`), firewall rule collection groups (`firewall.tf`) |
+| `platform/` | `Azure/avm-ptn-alz/azurerm` 0.24.0: management groups and ALZ policies, from the ALZ library `platform/alz` 2026.10.0 with Fortytwo's additions in `platform/lib/`. `az-tf-mlz-management` v0.2.0: Log Analytics, the data collection rules and the identity the ALZ policies use. `az-tf-mlz-connectivity-hub` v0.1.0: each hub's VNet, firewall, gateways, bastion and DNS resolver | Private DNS zones (`dns.tf`), firewall rule collection groups (`firewall.tf`) |
 | `vending/` | `Azure/avm-ptn-alz-sub-vending/azure` 0.4.0: subscription placement and tags, the spoke VNet, its NSGs and route tables, and the hub peering | Identities, state accounts, role assignments, the firewall rule collection group (azapi); Entra groups (azuread); the landing zone repos (GitHub provider) |
 | Landing zone repo (`templates/landingzone/`) | None | The landing zone team's own code, with azapi, azurerm and azuread |
 

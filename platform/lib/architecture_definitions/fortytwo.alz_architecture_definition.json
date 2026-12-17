@@ -1,0 +1,105 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Azure/Azure-Landing-Zones-Library/main/schemas/architecture_definition.json",
+  "name": "fortytwo",
+  "management_groups": [
+    {
+      "id": "Fortytwo-test",
+      "display_name": "Fortytwo-test",
+      "parent_id": null,
+      "exists": true,
+      "archetypes": [
+        "fortytwo_root"
+      ]
+    },
+    {
+      "id": "Fortytwo-test-platform",
+      "display_name": "Platform",
+      "parent_id": "Fortytwo-test",
+      "exists": false,
+      "archetypes": [
+        "fortytwo_platform"
+      ]
+    },
+    {
+      "id": "Fortytwo-test-management",
+      "display_name": "Management",
+      "parent_id": "Fortytwo-test-platform",
+      "exists": false,
+      "archetypes": [
+        "management"
+      ]
+    },
+    {
+      "id": "Fortytwo-test-connectivity",
+      "display_name": "Connectivity",
+      "parent_id": "Fortytwo-test-platform",
+      "exists": false,
+      "archetypes": [
+        "fortytwo_connectivity"
+      ]
+    },
+    {
+      "id": "Fortytwo-test-identity",
+      "display_name": "Identity",
+      "parent_id": "Fortytwo-test-platform",
+      "exists": false,
+      "archetypes": [
+        "identity"
+      ]
+    },
+    {
+      "id": "Fortytwo-test-landing-zones",
+      "display_name": "Landing Zones",
+      "parent_id": "Fortytwo-test",
+      "exists": false,
+      "archetypes": [
+        "fortytwo_landing_zones"
+      ]
+    },
+    {
+      "id": "Fortytwo-test-lz-corp",
+      "display_name": "Corp",
+      "parent_id": "Fortytwo-test-landing-zones",
+      "exists": false,
+      "archetypes": [
+        "corp"
+      ]
+    },
+    {
+      "id": "Fortytwo-test-lz-online",
+      "display_name": "Online",
+      "parent_id": "Fortytwo-test-landing-zones",
+      "exists": false,
+      "archetypes": [
+        "online"
+      ]
+    },
+    {
+      "id": "Fortytwo-test-sandboxes",
+      "display_name": "Sandboxes",
+      "parent_id": "Fortytwo-test",
+      "exists": false,
+      "archetypes": [
+        "fortytwo_sandbox"
+      ]
+    },
+    {
+      "id": "Fortytwo-test-unused-subscriptions",
+      "display_name": "Unused Subscriptions",
+      "parent_id": "Fortytwo-test",
+      "exists": false,
+      "archetypes": [
+        "decommissioned"
+      ]
+    },
+    {
+      "id": "Fortytwo-test-decommissioned",
+      "display_name": "Decommissioned",
+      "parent_id": "Fortytwo-test",
+      "exists": false,
+      "archetypes": [
+        "decommissioned"
+      ]
+    }
+  ]
+}

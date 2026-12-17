@@ -159,7 +159,7 @@ the GitHub repo and reviewers, and the two Apps' client IDs and key files. Then:
 | 4 | Launchpad's roles (the permissions table above) | Owner on the top group |
 | 5 | Vending's Graph permissions | Global Administrator or Privileged Role Administrator |
 | 6 | The two Apps' repository variables and secrets; the repo deletes a merged pull request's branch; the environments `launchpad-plan` and `launchpad-apply` (main only, you as reviewer until launchpad sets them from `customer.yaml`), their variables and `TFPLAN_PASSPHRASE` | Admin of the repo |
-| 7 | `config/customer.yaml`, from your answers. If it has changed, you see the difference first | — |
+| 7 | `config/customer.yaml`, from your answers, and platform's management group IDs in `platform/lib/architecture_definitions/`: your top group, and below it `<top>-platform`, `<top>-landing-zones` and so on. If either has changed, you see the difference first | — |
 
 - **The state account's name** must be free in all of Azure. It is checked when you give it, in management. If
   Microsoft.Storage isn't registered there yet, as in a new subscription, step 2 registers it and checks the name
@@ -169,7 +169,9 @@ the GitHub repo and reviewers, and the two Apps' client IDs and key files. Then:
   Administrator, turn on "Access management for Azure resources" (Entra ID, Properties), sign in again, and run the
   script again. Turn it off afterwards.
 
-**4. Commit `config/customer.yaml` and push it to `main`.** That starts the first launchpad run.
+**4. Commit `config/customer.yaml` and `platform/lib/architecture_definitions/`, and push them to `main`.** Set
+platform's own settings in `platform/tfvars/prod/platform.tfvars` too: the hubs, their address ranges, the allowed
+regions and the security contact. That starts the first launchpad run.
 1. The workflow Launchpad (`launchpad.yml`) plans in `launchpad-plan`, then waits for approval: on GitHub Enterprise
    a reviewer of `launchpad-apply`, on GitHub Team a re-run of the run's failed jobs
    ([workflows.md](workflows.md#approving-an-apply)). On Enterprise this first run asks both ways, as launchpad sets

@@ -2,7 +2,7 @@
 # Synced from Fortytwo: do not edit in a customer repo.
 #
 # .fortytwo/release.json lists every file a release puts here (the workflows in this folder, .github/config/,
-# launchpad/, templates/ and Fortytwo's four docs in docs/) with its SHA-256. With FORTYTWO_SYNC_TEMPLATES false, templates/ is the customer's own and
+# launchpad/, vending/ (except naming.tf), templates/ and Fortytwo's four docs in docs/) with its SHA-256. With FORTYTWO_SYNC_TEMPLATES false, templates/ is the customer's own and
 # isn't checked. Those files change only through the sync's pull request. An edit made in place would be undone by the
 # next sync without anyone noticing, so it is stopped here instead. Changes that customers need go in their own
 # files beside these, or to Fortytwo.
