@@ -2,9 +2,9 @@
 #
 # release-please keeps a release pull request open from conventional commits. Merging it tags vX.Y.Z and creates
 # the GitHub release as a draft. Then this workflow packs what a release replaces in a customer repo: the workflows in
-# this folder (except this one), .github/config/ (except release-please's), launchpad/, templates/ and Fortytwo's four
-# docs (by name: any other file in a customer's docs/ is its own), together with .fortytwo/release.json (version and
-# SHA-256 of each file).
+# this folder (except this one), .github/config/ (except release-please's), launchpad/, vending/ (except naming.tf),
+# templates/ and Fortytwo's four docs (by name: any other file in a customer's docs/ is its own), together with
+# .fortytwo/release.json (version and SHA-256 of each file).
 # It attests the archive, so a customer's sync can verify it was built here, attaches it to the draft and publishes
 # the release. The repo's releases are immutable: once published, a release's tag and files can't change, so they
 # are attached while it is still a draft. A customer's sync skips drafts, so it never sees a release without its
@@ -56,9 +56,10 @@ jobs:
 
       - name: Pack
         run: |
-          # What a release replaces in a customer repo. What only Fortytwo's repo uses stays out.
-          internal='^\.github/(workflows/release\.yml|config/release-please[^/]*)$'
-          git ls-files -- .github/workflows .github/config launchpad templates \
+          # What a release replaces in a customer repo. What only Fortytwo's repo uses stays out, and so does
+          # vending/naming.tf, the customer's own: it must agree with platform/naming.tf, which is.
+          internal='^(\.github/(workflows/release\.yml|config/release-please[^/]*)|vending/naming\.tf)$'
+          git ls-files -- .github/workflows .github/config launchpad vending templates \
             docs/configuration.md docs/design.md docs/launchpad-setup.md docs/workflows.md | grep -vE "$internal" | LC_ALL=C sort > "$RUNNER_TEMP/files.txt"
           mkdir -p .fortytwo
           jq -n --arg version "$TAG" '{version: $version, files: {}}' > .fortytwo/release.json

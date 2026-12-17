@@ -782,11 +782,40 @@ else
   ok "wrote $config"
 fi
 
+# Platform's management groups, by ID: the top group, and below it <top>-platform, <top>-landing-zones and so on.
+# Fortytwo's copy names an example top group. Written once, when the project starts: renaming the groups later means
+# moving everything in them.
+architecture=$root/platform/lib/architecture_definitions/fortytwo.alz_architecture_definition.json
+if [[ ! -f $architecture ]]; then
+  note "no ${architecture#"$root"/}: platform's management group IDs are not set here"
+else
+  # The top group is the one without a parent.
+  old_top=$(awk -F'"' '/"id":/ {id = $4} /"parent_id": *null/ {print id; exit}' "$architecture")
+  if [[ $old_top == "$top" ]]; then
+    ok "platform's management groups are below $top"
+  elif [[ -z $old_top ]]; then
+    die "${architecture#"$root"/} has no top group (one with parent_id null)."
+  else
+    old_re=$(printf '%s' "$old_top" | sed 's/[.()]/\\&/g')
+    sed -E "s/(\"(id|parent_id|display_name)\": *\")$old_re(\"|-)/\1$top\3/" "$architecture" >"$tmp/architecture.json"
+    if $DRY_RUN; then
+      note "would rename platform's management groups from $old_top to $top in ${architecture#"$root"/}"
+    else
+      diff -u "$architecture" "$tmp/architecture.json" | sed 's/^/     /' || true
+      confirm "Write these management group IDs to ${architecture#"$root"/}?" ||
+        die "${architecture#"$root"/} was not changed: platform's plan stops until its IDs start with $top."
+      cp "$tmp/architecture.json" "$architecture"
+      ok "wrote ${architecture#"$root"/}"
+    fi
+  fi
+fi
+
 step "Done"
 cat <<EOF
    Next:
    1. Check that the deploy App and the sync App are installed on $repo. Then delete the .pem files, or keep them
       in a password manager: GitHub has its own copy now.
-   2. Commit config/customer.yaml and push it to main. That starts launchpad's first run: its plan imports what this
-      script made, and its apply waits for a reviewer in launchpad-apply.
+   2. Commit config/customer.yaml and platform/lib/architecture_definitions/, and push them to main. That starts
+      launchpad's first run: its plan imports what this script made, and its apply waits for approval
+      (docs/workflows.md, "Approving an apply").
 EOF

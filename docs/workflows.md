@@ -134,8 +134,8 @@ so reading its releases needs no access from Fortytwo. The sync uses one GitHub 
 4. **Open one pull request** on the branch `fortytwo/sync`, with the release notes in between. Its runs plan the
    change, and each apply waits for approval after the merge.
 
-Fortytwo's terraform modules in `platform/` and `vending/` are not synced: Dependabot bumps them
-(`.github/dependabot.yml`), one pull request per root.
+`platform/` is not synced: Dependabot bumps its modules in the customer repo (`.github/dependabot.yml`). `vending/`
+is, except `naming.tf`: its modules and providers come with Fortytwo's releases.
 
 ## Not yet
 
