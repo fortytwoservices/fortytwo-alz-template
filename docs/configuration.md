@@ -20,7 +20,8 @@ Read by launchpad, platform and vending. A key added in a later release must be 
 | `top_management_group_id` | yes | The top management group's **ID**, not its display name. Everything is built below it. `prepare.sh` asks for it, makes the group if it doesn't exist, and writes it here. Its display name plays no part. Older files gave the display name as `top_management_group`, with the ID the same but hyphens for spaces: that is still read when `top_management_group_id` isn't set |
 | `subscriptions` | yes | `management` and `connectivity`: subscription IDs. `identity` is optional while identity isn't deployed: leave it out, or give a placeholder (`00000000-0000-0000-0000-…`) |
 | `github.organization`, `github.repository` | yes | This repo. The case of the letters doesn't matter: the identities trust the names as GitHub spells them |
-| `github.plan` | no | `enterprise` (default) or `team`. Team allows no reviewers on environments in private repos |
+| `github.plan` | no | `enterprise` (default) or `team`. Team allows no reviewers on environments in private repos: there each apply stops before it starts, and someone with write access approves it by re-running the run's failed jobs ([workflows.md](workflows.md#approving-an-apply)) |
+| `github.apply_on_push` | no | Whether a push to `main` applies, once approved, or only plans. `true` or `false` for launchpad, platform and vending together, or one each: `{ launchpad: true, platform: false, vending: true }`. Default true. Only planned, a root applies when someone runs its workflow by hand with `apply` |
 | `github.reviewers` | on Enterprise | `teams` (slugs) and `users` (logins) who approve each apply. They need access to the repo |
 | `github.require_approval` | no | true: someone other than its author approves a pull request to `main`. Default true. Replaces `github.required_approvals` (a number), which is still read when this isn't set |
 | `github.admins_bypass` | no | Repository admins may merge without that approval. Default false. Changing it makes the `main` ruleset again: for the seconds in between, `main` is unprotected |
@@ -78,6 +79,7 @@ github:
 | `firewall.application`, `firewall.network` | no | This landing zone's own rules, by name, as the platform's `firewall_rules` but without `from`: the source is always the address space |
 | `rbac_entra_groups` | no | The landing zone's own Entra groups (below) |
 | `github.reviewers` | no | `teams` (slugs) and `users` (logins) who approve this environment's applies. Default: the `owners` in `<workload>-github-users.yaml` |
+| `github.apply_on_push` | no | false: a push to `main` only plans this environment, and it applies when someone runs its workflow by hand with `apply`. Default true: a push applies, once approved |
 | `state.storage_account` | no | The state account's name, when the standard one (`st<prefix><workload><env>`) is too long. Azure checks it |
 | `order` | no | A number: where this environment runs in the all-environments workflow. Default: dev, test, qa, stage, prod, then the rest by name |
 | `decommission` | no | true: vending takes the landing zone away and moves the subscription into `<top>-decommissioned`, keeping the state account. Only then may the file be deleted |
