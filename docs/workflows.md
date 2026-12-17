@@ -122,7 +122,7 @@ so reading its releases needs no access from Fortytwo. The sync uses one GitHub 
    one asked for by hand. It only moves forward.
 2. **Verify the archive.** It downloads the release archive and checks with `gh attestation verify` that Fortytwo's
    `release.yml` built it, in a run from `main`. It also checks that the archive holds only workflows,
-   `.github/config/`, `launchpad/`, `templates/`, Fortytwo's four docs (`docs/configuration.md`, `design.md`,
+   `.github/config/`, `launchpad/`, `vending/`, `templates/`, Fortytwo's four docs (`docs/configuration.md`, `design.md`,
    `launchpad-setup.md`, `workflows.md`) and `.fortytwo/release.json`. Other files in `docs/` are the customer's own.
    The list of what may be replaced is in the sync workflow the customer repo already runs. So a release never adds a
    new synced folder in the same release that first allows it: the path goes into `sync.yml` one release before the

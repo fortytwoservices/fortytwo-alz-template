@@ -3,8 +3,9 @@
 #
 # The customer's repo pulls from Fortytwo's public repo. Fortytwo never has access to the customer's repo.
 # What a release replaces is listed in .fortytwo/release.json: the workflows in this folder, .github/config/,
-# launchpad/, templates/ (the landing zone template) and Fortytwo's four docs (docs/configuration.md, design.md,
-# launchpad-setup.md, workflows.md). Nothing else is touched: other files in docs/ are the customer's own. A file Fortytwo removed in the release
+# launchpad/, vending/, templates/ (the landing zone template) and Fortytwo's four docs (docs/configuration.md, design.md,
+# launchpad-setup.md, workflows.md). Nothing else is touched: other files in docs/ are the customer's own, and so is a
+# file the customer adds in vending/. A file Fortytwo removed in the release
 # is removed here too. With FORTYTWO_SYNC_TEMPLATES false (customer.yaml fortytwo.sync_templates, set by launchpad),
 # templates/ is the customer's own: the sync leaves it as it is, and out of .fortytwo/release.json.
 #
@@ -124,7 +125,7 @@ jobs:
           gh attestation verify "$RUNNER_TEMP/release/$archive" --repo "$SOURCE" \
             --signer-workflow "$SOURCE/.github/workflows/release.yml" --source-ref refs/heads/main
           # The archive holds only what a release may replace.
-          bad=$(tar -tzf "$RUNNER_TEMP/release/$archive" | grep -vE '^(\./)?(\.fortytwo/release\.json|\.github/workflows/[^/]+\.ya?ml|\.github/config/.*|launchpad/.*|templates/.*|docs/(configuration|design|launchpad-setup|workflows)\.md|\.fortytwo/?|\.github/?|\.github/workflows/?|docs/?)$' || true)
+          bad=$(tar -tzf "$RUNNER_TEMP/release/$archive" | grep -vE '^(\./)?(\.fortytwo/release\.json|\.github/workflows/[^/]+\.ya?ml|\.github/config/.*|launchpad/.*|vending/.*|templates/.*|docs/(configuration|design|launchpad-setup|workflows)\.md|\.fortytwo/?|\.github/?|\.github/workflows/?|docs/?)$' || true)
           bad+=$(tar -tzf "$RUNNER_TEMP/release/$archive" | grep -E '(^/|(^|/)\.\.(/|$))' || true)
           if [[ -n $bad ]]; then
             echo "::error::The archive holds files a release may not replace: $bad"
@@ -156,7 +157,10 @@ jobs:
             echo "templates/ is this repo's own (FORTYTWO_SYNC_TEMPLATES is false): not synced."
           fi
           cp -R "$RUNNER_TEMP/unpacked/." .
-          git add -A -- .github/workflows .github/config launchpad templates .fortytwo
+          # Only the folders here now: a path that matches nothing stops git add.
+          for path in .github/workflows .github/config launchpad vending templates .fortytwo; do
+            if [[ -e $path ]]; then git add -A -- "$path"; fi
+          done
           # Fortytwo's docs, by name: the customer's own files in docs/ are left alone. Only those here now: a path
           # that matches nothing stops git add, and the ones the release dropped were removed above.
           for doc in docs/configuration.md docs/design.md docs/launchpad-setup.md docs/workflows.md; do
@@ -181,7 +185,7 @@ jobs:
             commit -q -m "$title" -m "From $CURRENT to $TARGET, from $SOURCE."
           git push -q --force origin "$BRANCH"
           {
-            echo "Moves this repo from Fortytwo ALZ **$CURRENT** to **$TARGET**: \`.github/workflows/\`, \`.github/config/\`, \`launchpad/\`, Fortytwo's docs in \`docs/\` and, unless turned off, \`templates/\`."
+            echo "Moves this repo from Fortytwo ALZ **$CURRENT** to **$TARGET**: \`.github/workflows/\`, \`.github/config/\`, \`launchpad/\`, \`vending/\`, Fortytwo's docs in \`docs/\` and, unless turned off, \`templates/\`."
             echo
             echo "Merging changes nothing in Azure by itself: the plans on this pull request show what the release changes, and each apply waits for its reviewers."
             echo
