@@ -65,7 +65,7 @@ permissions:
 
 jobs:
   approve:
-    name: Approve (${{ inputs.environment }})
+    name: Approve
     if: github.ref == 'refs/heads/main' && vars.APPLY_APPROVAL != 'environment'
     runs-on: ${{ fromJSON(inputs.runs_on) }}
     timeout-minutes: 5
@@ -92,7 +92,7 @@ jobs:
           exit 1
 
   apply:
-    name: Apply (${{ inputs.environment }})
+    name: Apply
     needs: approve
     # !cancelled(): approve is skipped where the environment's reviewers approve.
     if: >-
