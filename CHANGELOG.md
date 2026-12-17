@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.20.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.19.0...v0.20.0) (2026-12-17)
+
+
+### Features
+
+* apply_on_push alone decides whether a push applies; the re-run approval goes ([10bd38f](https://github.com/fortytwoservices/fortytwo-alz-template/commit/10bd38fdb3720ed42d1956d2e36bdcc934887557))
+* apply_on_push alone decides whether a push applies; the re-run approval goes ([b642b70](https://github.com/fortytwoservices/fortytwo-alz-template/commit/b642b7041f1a4b92a7e7b69688f6486a8c944af2))
+
 ## [0.19.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.18.0...v0.19.0) (2026-12-17)
 
 
