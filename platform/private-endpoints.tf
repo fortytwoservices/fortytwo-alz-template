@@ -13,8 +13,11 @@
 #     body = { properties = merge({ ... }, local.key_vault_network) }
 #   }
 #   private_endpoint_services = {
-#     key_vault = { resource_id = azapi_resource.key_vault.id, service = "key_vault" }
+#     key_vault = { resource_id = local.key_vault_id, service = "key_vault" }
 #   }
+#
+# with the vault's ID built from its name (known when planning, so the checks run then), and the vault in
+# service_private_endpoint's depends_on.
 
 locals {
   # The services that get a private endpoint, by key: resource_id, and service, a key of private_link_services.
@@ -199,6 +202,7 @@ resource "azapi_resource" "service_private_endpoint" {
 
   response_export_values = []
 
+  # After the checks, and after every service in private_endpoint_services: their IDs are built from names.
   depends_on = [terraform_data.private_networking]
 }
 
