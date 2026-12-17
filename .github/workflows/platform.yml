@@ -1,8 +1,8 @@
 # Platform: plans and applies the platform/ root. Synced from Fortytwo: do not edit in a customer repo.
 # Management groups and policies, management, connectivity and identity: one root, one state.
-# Pull requests plan in the GitHub environment platform-plan. A push to main plans, then applies in platform-apply once
-# approved (_tf-apply.yml): by its reviewers, or on GitHub Team by re-running the run's failed jobs. With
-# github.apply_on_push false for platform (customer.yaml), a push only plans. A manual run plans, or plans and applies.
+# Pull requests plan in the GitHub environment platform-plan. A push to main plans, then applies in platform-apply, once
+# its reviewers approve where it has them (GitHub Enterprise). With github.apply_on_push false for platform
+# (customer.yaml), a push only plans, and a manual run with apply applies. A manual run plans, or plans and applies.
 name: Platform
 run-name: "Platform - terraform ${{ inputs.tf_action || (github.event_name == 'push' && 'apply' || 'plan') }} - by @${{ github.actor }}"
 
@@ -73,6 +73,5 @@ jobs:
       environment: platform
       working_directory: platform
       runs_on: ${{ vars.RUNS_ON || '["ubuntu-latest"]' }}
-      plan_attempt: ${{ needs.plan.outputs.run_attempt }}
       tf_log_level: ${{ inputs.tf_log_level || 'OFF' }}
     secrets: inherit # TFPLAN_PASSPHRASE in platform-apply

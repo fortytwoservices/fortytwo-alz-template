@@ -67,9 +67,6 @@ on:
       apply_on_push:
         description: "false: a push to main only plans (the plan environment's APPLY_ON_PUSH, set by launchpad or vending)"
         value: ${{ jobs.plan.outputs.apply_on_push }}
-      run_attempt:
-        description: "The run attempt that made the plan. _tf-apply.yml applies only a plan from an earlier attempt, on GitHub Team"
-        value: ${{ jobs.plan.outputs.run_attempt }}
 
 permissions:
   contents: read
@@ -89,7 +86,6 @@ jobs:
       exitcode: ${{ steps.plan.outputs.exitcode }}
       artifact: ${{ steps.upload.outcome == 'success' && format('tfplan-{0}', inputs.environment) || '' }}
       apply_on_push: ${{ vars.APPLY_ON_PUSH != 'false' }}
-      run_attempt: ${{ github.run_attempt }}
     env:
       TF_LOG: ${{ inputs.tf_log_level }}
       TF_IN_AUTOMATION: "true"
@@ -237,7 +233,7 @@ jobs:
         with:
           name: tfplan-${{ inputs.environment }}
           path: ${{ inputs.working_directory }}/tfplan.gpg
-          retention-days: 7 # an apply may wait for approval this long (_tf-apply.yml)
+          retention-days: 7 # an apply may wait this long for its environment's reviewers
           if-no-files-found: error
 
       # One comment per environment on the pull request, updated on each push.

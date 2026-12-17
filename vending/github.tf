@@ -254,16 +254,6 @@ resource "github_actions_variable" "runs_on" {
   value         = jsonencode(try(local.customer.github.runner_labels, ["ubuntu-latest"]))
 }
 
-# How an apply is approved (the platform repo's _tf-apply.yml): environment, by the apply environment's reviewers
-# (Enterprise); rerun, by re-running the run's failed jobs, as a private repo's environment can't have reviewers on Team.
-resource "github_actions_variable" "apply_approval" {
-  for_each = local.repositories
-
-  repository    = github_repository.landingzone[each.key].name
-  variable_name = "APPLY_APPROVAL"
-  value         = local.enterprise ? "environment" : "rerun"
-}
-
 resource "github_repository_file" "starter" {
   for_each = local.starter_files
 

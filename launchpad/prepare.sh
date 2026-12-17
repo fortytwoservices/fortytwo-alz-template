@@ -816,6 +816,6 @@ cat <<EOF
    1. Check that the deploy App and the sync App are installed on $repo. Then delete the .pem files, or keep them
       in a password manager: GitHub has its own copy now.
    2. Commit config/customer.yaml and platform/lib/architecture_definitions/, and push them to main. That starts
-      launchpad's first run: its plan imports what this script made, and its apply waits for approval
-      (docs/workflows.md, "Approving an apply").
+      launchpad's first run: its plan imports what this script made, and then it applies (docs/workflows.md,
+      "Applying").
 EOF

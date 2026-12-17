@@ -27,22 +27,14 @@ any other branch only plans. A push only plans where `apply_on_push` is false: `
 `customer.yaml` for launchpad, platform and vending, or `github.apply_on_push` in a landing zone's file. Launchpad and
 vending set it as `APPLY_ON_PUSH` on the plan environment.
 
-### Approving an apply
+### Applying
 
-Every apply waits for a person, who reads the plan first. How depends on the repository variable `APPLY_APPROVAL`,
-which launchpad sets from `github.plan` (vending in a landing zone repo):
-
-- **`environment`** (GitHub Enterprise): the apply environment's reviewers approve, when GitHub asks as the apply
-  starts.
-- **`rerun`** (GitHub Team), or not set: a private repo's environment can't have reviewers on GitHub Team, so the job
-  "Approve" stops the run before the apply, and the run fails. To apply: read the plan in the run, then click
-  **Re-run failed jobs** on the run's page. The apply then applies exactly the plan from the first attempt. Anyone
-  with write access to the repo may do it.
-  - **Re-run all jobs** plans again, so it stops again for that new plan: "Approve" passes only for a plan from an
-    earlier attempt than its own.
-  - **Not approved**, nothing is applied. The plan is kept 7 days, and Terraform refuses it if the state changed since.
-  - **In the workflow for all environments**, each environment stops in turn: the next one plans only after the one
-    before it applied, and its plan is approved the same way.
+- **`apply_on_push` true** (the default): a push to `main` plans and applies. On GitHub Enterprise the apply
+  environment's reviewers approve first.
+- **`apply_on_push` false:** a push to `main` only plans. To apply, run the workflow by hand ("Run workflow", on
+  `main`) with `apply`: it plans again and applies that plan, after the reviewers' approval where there are any.
+- **GitHub Team:** a private repo's environment can't have reviewers, so an apply runs as soon as it starts. For a
+  person to start each apply there, set `apply_on_push` to false.
 
 ## In each landing zone repo (written by vending)
 
@@ -86,8 +78,6 @@ zone's `all-environments.yml` passes them to each `<env>.yml` too.
 - `GH_APP_CLIENT_ID` (variable) and `GH_APP_PRIVATE_KEY` (secret): the deploy App, for launchpad and vending.
 - `FORTYTWO_SYNC_APP_CLIENT_ID` and `FORTYTWO_SYNC_APP_PRIVATE_KEY`: the customer's sync App.
 - `FORTYTWO_SYNC_DELAY_DAYS` and `FORTYTWO_SOURCE_REPOSITORY`: optional.
-- `APPLY_APPROVAL`: how an apply is approved, `environment` or `rerun`, from `github.plan`, set by launchpad
-  ([Approving an apply](#approving-an-apply)).
 - `FORTYTWO_SYNC_TEMPLATES`: `false` when the customer keeps its own landing zone template, from
   `fortytwo.sync_templates` in `customer.yaml`, set by launchpad. Default true.
 
