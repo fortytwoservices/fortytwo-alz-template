@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.16.3](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.16.2...v0.16.3) (2026-12-17)
+
+
+### Bug Fixes
+
+* **launchpad:** identities trust the GitHub names as GitHub spells them ([35d20d9](https://github.com/fortytwoservices/fortytwo-alz-template/commit/35d20d969f656b3e9dd32dfb415e0dc18edf1324))
+* **launchpad:** identities trust the GitHub names as GitHub spells them ([2f9e2fc](https://github.com/fortytwoservices/fortytwo-alz-template/commit/2f9e2fcc367d9e86136b8e0d78f841e6b174b296))
+
 ## [0.16.2](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.16.1...v0.16.2) (2026-12-16)
 
 
