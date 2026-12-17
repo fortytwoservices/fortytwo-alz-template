@@ -15,7 +15,7 @@ locals {
     "privatelink.5.azurestaticapps.net"                                               = false
     "privatelink.adf.azure.com"                                                       = false
     "privatelink.afs.azure.net"                                                       = false
-    "privatelink.agentsvc.azure-automation.net"                                       = false
+    "privatelink.agentsvc.azure-automation.net"                                       = local.private_endpoints # Azure Monitor (monitor.tf)
     "privatelink.analysis.windows.net"                                                = false
     "privatelink.analytics.cosmos.azure.com"                                          = false
     "privatelink.api.adu.microsoft.com"                                               = false
@@ -59,11 +59,11 @@ locals {
     "privatelink.media.azure.net"                                                     = false
     "privatelink.mongo.cosmos.azure.com"                                              = false
     "privatelink.mongocluster.cosmos.azure.com"                                       = false
-    "privatelink.monitor.azure.com"                                                   = false
+    "privatelink.monitor.azure.com"                                                   = local.private_endpoints # Azure Monitor (monitor.tf)
     "privatelink.mysql.database.azure.com"                                            = false
     "privatelink.notebooks.azure.net"                                                 = false
-    "privatelink.ods.opinsights.azure.com"                                            = false
-    "privatelink.oms.opinsights.azure.com"                                            = false
+    "privatelink.ods.opinsights.azure.com"                                            = local.private_endpoints # Azure Monitor (monitor.tf)
+    "privatelink.oms.opinsights.azure.com"                                            = local.private_endpoints # Azure Monitor (monitor.tf)
     "privatelink.openai.azure.com"                                                    = false
     "privatelink.pbidedicated.windows.net"                                            = false
     "privatelink.postgres.cosmos.azure.com"                                           = false

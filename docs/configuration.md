@@ -43,8 +43,14 @@ For when the workflows run on self-hosted runners in the customer's network
 public access goes:
 - **The state accounts:** launchpad does its own account, vending each landing zone's.
 - **Platform's services:** each service platform makes with a public endpoint follows the same settings
-  (`platform/private-endpoints.tf`). Platform makes none yet; a key vault, when it comes, gets its endpoint in
-  `privatelink.vaultcore.azure.net` and its public access from here.
+  (`platform/private-endpoints.tf`). Besides the workspace's scope, below, platform makes none yet; a key vault, when
+  it comes, gets its endpoint in `privatelink.vaultcore.azure.net` and its public access from here.
+- **The central Log Analytics workspace** (`platform/monitor.tf`): machines send their logs privately, and people
+  still query from anywhere. An Azure Monitor Private Link Scope, `ampls-management-<suffix>`, holds the workspace and
+  a data collection endpoint, `dce-management-<suffix>`; its private endpoint puts its names in five zones
+  (`privatelink.monitor.azure.com`, `privatelink.oms.opinsights.azure.com`, `privatelink.ods.opinsights.azure.com`,
+  `privatelink.agentsvc.azure-automation.net` and `privatelink.blob.core.windows.net`). With public access off, the
+  workspace takes no ingestion from the internet; querying stays public, with Entra ID rights.
 
 The landing zones' own resources aren't covered: the ALZ policies on `corp` deny their public endpoints and register
 their private endpoints' names in platform's zones.
@@ -83,6 +89,14 @@ private_networking:
 **Afterwards:** nothing outside the network reaches the state: not the portal's storage browser, not a laptop.
 `prepare.sh` still runs, and leaves the state alone. Turning public access back on is `public_network_access: true`,
 from a runner; with the runners gone, by hand in the portal (the account's Networking).
+
+**The workspace's private ingestion affects every network that resolves through the hub.** Azure Monitor's names are
+shared by all its resources, so once the scope's endpoint is in the zones, those networks reach every workspace,
+Application Insights and data collection endpoint through it. The scope's access modes are Open, so what isn't in the
+scope, such as the landing zones' own Application Insights, still works on its public endpoint. Before public access
+goes, machines must be associated with the data collection endpoint, to fetch their configuration privately: the ALZ
+policies associate them with the data collection rules only. Logs that Azure services send by diagnostic settings, and
+Defender for Cloud's, don't come in over the internet and aren't affected.
 
 ## `landingzones/<workload>/<workload>-<env>.yaml`
 
