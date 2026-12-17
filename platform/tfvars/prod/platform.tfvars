@@ -24,6 +24,11 @@ hubs = {
     }
     # A Basic firewall has no DNS proxy, so the spokes resolve the Private Link zones through the resolver.
     dns_resolver = true
+    # Azure Bastion, for RDP and SSH to machines without public addresses (variables.tf, hubs).
+    # bastion = {
+    #   sku              = "Standard"
+    #   reader_group_ids = []   # Entra ID groups that may connect through it
+    # }
   }
 }
 

@@ -69,7 +69,7 @@ locals {
   #   first /26           AzureFirewallSubnet
   #   second /26          AzureFirewallManagementSubnet (a Basic firewall's management NIC)
   #   next /27            GatewaySubnet (kept for a VPN or ExpressRoute gateway)
-  #   second /24, /26     AzureBastionSubnet (kept for Bastion)
+  #   second /24, /26     AzureBastionSubnet (Bastion, hubs.bastion)
   #   then two /28s       the DNS resolver's inbound and outbound endpoints
   hub_virtual_networks = {
     for region, hub in var.hubs : region => {
@@ -101,6 +101,22 @@ locals {
         outbound_subnet_address_prefix = cidrsubnet(local.hub_ranges[region], 6, 21)
         outbound_endpoint_name         = "out-dnspr-hub-${local.name_suffix[region]}"
       } : null
+
+      # In the /26 the layout keeps for it. The module makes the subnet and the public address.
+      bastion = hub.bastion == null ? null : {
+        name                   = "bas-hub-${local.name_suffix[region]}"
+        subnet_address_prefix  = cidrsubnet(local.hub_ranges[region], 4, 4)
+        public_ip_name         = "pip-bas-hub-${local.name_suffix[region]}"
+        sku                    = hub.bastion.sku
+        zones                  = hub.bastion.zones
+        scale_units            = hub.bastion.scale_units
+        copy_paste_enabled     = hub.bastion.copy_paste_enabled
+        file_copy_enabled      = hub.bastion.file_copy_enabled
+        ip_connect_enabled     = hub.bastion.ip_connect_enabled
+        kerberos_enabled       = hub.bastion.kerberos_enabled
+        shareable_link_enabled = hub.bastion.shareable_link_enabled
+        tunneling_enabled      = hub.bastion.tunneling_enabled
+      }
     }
   }
 }
@@ -135,6 +151,31 @@ resource "azapi_resource" "landingzone_ranges" {
   tags      = local.tags
   body = {
     properties = { ipAddresses = [local.region_ranges[each.key]] }
+  }
+
+  response_export_values = []
+
+  depends_on = [module.connectivity]
+}
+
+# Who may connect through each hub's Bastion: Reader on the bastion host, besides their rights on the machine.
+resource "azapi_resource" "bastion_reader" {
+  for_each = merge([
+    for region, hub in var.hubs : { for group in try(hub.bastion.reader_group_ids, []) : "${region}/${group}" => { region = region, group = group } }
+    if hub.bastion != null
+  ]...)
+
+  type = "Microsoft.Authorization/roleAssignments@2022-04-01"
+  name = uuidv5("url", "fortytwo-alz/${local.top_id}/bastion-reader/${each.key}")
+  # The bastion host's ID, from its name: known when planning.
+  parent_id = "/subscriptions/${local.subscriptions.connectivity}/resourceGroups/rg-connectivity-${local.name_suffix[each.value.region]}/providers/Microsoft.Network/bastionHosts/bas-hub-${local.name_suffix[each.value.region]}"
+  body = {
+    properties = {
+      roleDefinitionId = "/subscriptions/${local.subscriptions.connectivity}/providers/Microsoft.Authorization/roleDefinitions/acdd72a7-3385-48ef-bd42-f606fba81ae7" # Reader
+      principalId      = each.value.group
+      principalType    = "Group"
+      description      = "Platform: connects through the hub's Bastion (tfvars: hubs.${each.value.region}.bastion.reader_group_ids)."
+    }
   }
 
   response_export_values = []
