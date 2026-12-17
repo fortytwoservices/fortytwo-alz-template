@@ -4,13 +4,19 @@
 name: "Fortytwo test"
 prefix: ftt                       # the customer's code in every name
 tenant_id: 00000000-0000-0000-0000-000000000000
-primary_region: norwayeast
+primary_region: swedencentral
 top_management_group_id: "Fortytwo-test"   # the top management group's ID, not its display name
 
 subscriptions:
   management: 00000000-0000-0000-0000-000000000001
   connectivity: 00000000-0000-0000-0000-000000000002
   identity: 00000000-0000-0000-0000-000000000003
+
+network:
+  address_space: 10.42.0.0/16     # every network in Azure, in every region: must not overlap on-premises
+  # regions:                      # each region's part, with a hub in more than one. Left out: primary_region has it all
+  #   swedencentral: 10.42.0.0/17   # its hub takes the first /22, its landing zones the rest
+  #   norwayeast: 10.42.128.0/17
 
 github:
   organization: fortytwoservices

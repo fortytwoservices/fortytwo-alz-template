@@ -127,6 +127,22 @@ confirm() {
 
 lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 
+# An IPv4 range of /8 to /21 with its host bits clear, such as 10.42.0.0/16: room for a hub's /22 and landing zones.
+is_address_space() {
+  local octet='(0|[1-9][0-9]{0,2})'
+  [[ $1 =~ ^$octet\.$octet\.$octet\.$octet/([1-9][0-9]?)$ ]] || return 1
+  local a=${BASH_REMATCH[1]} b=${BASH_REMATCH[2]} c=${BASH_REMATCH[3]} d=${BASH_REMATCH[4]} bits=${BASH_REMATCH[5]}
+  ((a <= 255 && b <= 255 && c <= 255 && d <= 255 && bits >= 8 && bits <= 21)) || return 1
+  (((((a << 24) | (b << 16) | (c << 8) | d) & ((1 << (32 - bits)) - 1)) == 0))
+}
+
+# Inside 10.0.0.0/8, 172.16.0.0/12 or 192.168.0.0/16 (RFC 1918).
+is_private_range() {
+  local a=${1%%.*} rest=${1#*.} bits=${1#*/}
+  local b=${rest%%.*}
+  [[ $a == 10 ]] || [[ $a == 172 && $b -ge 16 && $b -le 31 && $bits -ge 12 ]] || [[ $a == 192 && $b == 168 && $bits -ge 16 ]]
+}
+
 # A value from config/customer.yaml by its path, such as github.reviewers.teams. For prompt defaults only: it reads
 # the plain layout this script writes. Placeholder IDs count as unset.
 yaml_value() {
@@ -146,6 +162,25 @@ yaml_value() {
     }' "$config" | tr -d "\"'")
   [[ $value =~ $PLACEHOLDER ]] && value=""
   printf '%s' "$value"
+}
+
+# The lines below a key in config/customer.yaml, as they are, such as each region under network.regions. Lines that
+# are only a comment are left out.
+yaml_children() {
+  [[ -f $config ]] || return 0
+  awk -v target="$1" '
+    {
+      line = $0
+      if (line ~ /^[ \t]*(#|$)/) next
+      match(line, /^ */); level = RLENGTH / 2
+      if (found) { if (level <= depth) exit; print; next }
+      sub(/[ \t]+#.*/, "", line)
+      if (line !~ /:/) next
+      key = substr(line, RLENGTH + 1); sub(/:.*/, "", key)
+      keys[level] = key
+      path = keys[0]; for (i = 1; i <= level; i++) path = path "." keys[i]
+      if (path == target) { found = 1; depth = level }
+    }' "$config"
 }
 
 # --- Before anything else -----------------------------------------------------------------------------------------
@@ -194,6 +229,20 @@ ask tenant_id "Tenant ID" "$(yaml_value tenant_id)" "$GUID" "A tenant ID is a GU
 default_region=$(yaml_value primary_region)
 ask region "Primary region" "${default_region:-norwayeast}" '^[a-z0-9]+$'
 [[ -n $(az account list-locations --query "[?name=='$region'].name" -o tsv) ]] || die "$region is not an Azure region."
+# The address space: one range for every network in Azure. Each region's hub takes the first /22 of its part (all of
+# it, until network.regions splits it), and every landing zone's address space must be inside it.
+default_space=$(yaml_value network.address_space)
+echo "   The address space: one range for every network in Azure, in every region: the hubs and all landing zones."
+echo "   It must not overlap on-premises, or any other network it will be connected to. For example 10.42.0.0/16."
+while true; do
+  ask address_space "Address space (a /21 or larger)" "$default_space" '^[0-9]{1,3}([.][0-9]{1,3}){3}/[0-9]{1,2}$' \
+    "An IPv4 range, such as 10.42.0.0/16."
+  is_address_space "$address_space" && break
+  echo "   $address_space is not a range from /8 to /21 with its host bits clear, such as 10.42.0.0/16."
+  default_space=""
+done
+is_private_range "$address_space" ||
+  note "$address_space is not a private range (10.0.0.0/8, 172.16.0.0/12 or 192.168.0.0/16): make sure it is yours to use."
 # The top management group, by its ID: everything is built below it. Its display name plays no part. A customer.yaml
 # from before top_management_group_id gave the display name, with the ID the same but - for spaces.
 default_top=$(yaml_value top_management_group_id)
@@ -416,6 +465,7 @@ fi
 step "Ready"
 cat <<EOF
    Customer          $name ($prefix), tenant $tenant_id, $region
+   Address space     $address_space
    Management group  $top_where, holding the platform subscriptions ($platform_roles)
    Launchpad         $rg and $st in management ($sub_management)
    Identities        id-$prefix-launchpad-plan, -launchpad-apply, -vending-plan, -vending-apply
@@ -774,6 +824,19 @@ else
   apply_on_push_yaml="  apply_on_push: $(printf '%-17s' "$apply_on_push")# a push to main plans and applies; false: it only plans, and a person runs the apply"
 fi
 
+# network.regions, each region's part of the address space, is kept as it is. Until there is one, an example.
+regions=$(yaml_value network.regions)
+regions_comment="# each region's part: its hub takes the first /22, its landing zones the rest"
+if [[ $regions == "{"* ]]; then
+  regions_yaml="  regions: $regions   $regions_comment"
+elif [[ -n $(yaml_children network.regions) ]]; then
+  regions_yaml="  regions:                        $regions_comment
+$(yaml_children network.regions)"
+else
+  regions_yaml="  # regions:                      # each region's part, with hubs in more than one. Without it, $region has it all
+  #   $region: <part of address_space>   # its hub takes the first /22, its landing zones the rest"
+fi
+
 cat >"$tmp/customer.yaml" <<EOF
 # The customer: read by launchpad, platform and vending (docs/configuration.md). Written by launchpad/prepare.sh;
 # yours to change from here on.
@@ -788,6 +851,10 @@ subscriptions:
   management: $(lower "$sub_management")
   connectivity: $(lower "$sub_connectivity")
   identity: $(if [[ -n $sub_identity ]]; then lower "$sub_identity"; else printf '%s' '00000000-0000-0000-0000-000000000000   # none yet: identity is not deployed'; fi)
+
+network:
+  address_space: $(printf '%-17s' "$address_space")# every network in Azure, in every region: must not overlap on-premises
+$regions_yaml
 
 github:
   organization: $gh_org

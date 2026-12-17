@@ -15,12 +15,10 @@ management_log_analytics_workspace = {
   retention_in_days = 30
 }
 
-# One hub, in the primary region. 10.42.0.0/22: the hub. The rest of 10.42.0.0/16 is for the platform networks and the
-# landing zones in Sweden Central.
+# One hub, in the primary region. Its addresses come from config/customer.yaml's network: the hub takes the first /22
+# of the region's range, and the rest is for its landing zones.
 hubs = {
   swedencentral = {
-    address_space    = "10.42.0.0/22"
-    routing_supernet = ["10.42.0.0/16"]
     firewall = {
       sku_tier = "Basic"
     }
@@ -34,12 +32,12 @@ private_dns = {
   zones = []
 }
 
-# Allowed for every landing zone in Sweden Central (10.42.0.0/16), whether or not it has internet access.
+# Allowed for every landing zone, whether or not it has internet access. Without from, a rule's source is its hub's
+# region's range (config/customer.yaml's network).
 firewall_rules = {
   application = {
     windows-update = {
       description = "Windows Update, Microsoft's list of its addresses."
-      from        = ["10.42.0.0/16"]
       protocols   = ["Https:443", "Http:80"]
       fqdn_tags   = ["WindowsUpdate"]
     }
@@ -47,14 +45,12 @@ firewall_rules = {
   network = {
     azure-monitor = {
       description = "The Azure Monitor Agent, which the ALZ policies install on machines, sends to the central workspace."
-      from        = ["10.42.0.0/16"]
       to          = ["AzureMonitor"]
       ports       = ["443"]
       protocols   = ["TCP"]
     }
     windows-activation = {
       description = "Windows activation against Azure's KMS (azkms.core.windows.net): Microsoft's two addresses."
-      from        = ["10.42.0.0/16"]
       to          = ["20.118.99.224", "40.83.235.53"]
       ports       = ["1688"]
       protocols   = ["TCP"]

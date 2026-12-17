@@ -72,7 +72,7 @@ Each root has one caller workflow (`launchpad.yml`, `platform.yml`, `vending.yml
 `_tf-*` workflows.
 
 **Platform's settings are environment settings,** in `platform/tfvars/prod/` (`platform.yml` loads every file
-there): allowed regions, the security contact, the workspace, the hubs' address spaces, the firewall and its SKU,
+there): allowed regions, the security contact, the workspace, the hubs, the firewall and its SKU,
 the gateways, DNS. Platform has only prod, and `prod` is part of its names. Another environment later is another
 folder, plus its GitHub environments. `config/customer.yaml` keeps what all roots share.
 
@@ -136,8 +136,8 @@ landingzones/
   condition that forbids assigning Owner, User Access Administrator and Role Based Access Control Administrator; and
   Storage Blob Data Contributor on its state account.
 - **Addresses are fixed in each file** (`network.address_space`, and each subnet's `address_prefix`). Vending's plan
-  refuses an address space outside its hub's `routing_supernet`, one that overlaps another landing zone or the hub,
-  and a subnet outside its address space.
+  refuses an address space outside its region's part of the address space (`customer.yaml`'s `network`), one that
+  overlaps another landing zone or the hub, and a subnet outside its address space.
 - **Sandboxes** are isolated, as ALZ intends: no peering, no route tables, no firewall rules; the internet directly.
 - **Taking a landing zone away is two steps.** First `decommission: true` in its file: vending removes the network,
   peering, firewall rules, identities, groups and GitHub environments, and moves the subscription into

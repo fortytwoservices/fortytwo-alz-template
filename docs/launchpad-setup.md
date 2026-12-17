@@ -170,8 +170,9 @@ the GitHub repo and reviewers, and the two Apps' client IDs and key files. Then:
   script again. Turn it off afterwards.
 
 **4. Commit `config/customer.yaml` and `platform/lib/architecture_definitions/`, and push them to `main`.** Set
-platform's own settings in `platform/tfvars/prod/platform.tfvars` too: the hubs, their address ranges, the allowed
-regions and the security contact. That starts the first launchpad run.
+platform's own settings in `platform/tfvars/prod/platform.tfvars` too: the hubs, the allowed regions and the security
+contact. The hubs' addresses come from `customer.yaml`'s `network`, which the script asked for. That starts the
+first launchpad run.
 1. The workflow Launchpad (`launchpad.yml`) plans in `launchpad-plan`, then applies in `launchpad-apply`: on GitHub
    Enterprise once a reviewer approves, on GitHub Team straight away. With `github.apply_on_push` false, it only
    plans: run it by hand with `apply` ([workflows.md](workflows.md#applying)). Platform and vending don't run yet:
