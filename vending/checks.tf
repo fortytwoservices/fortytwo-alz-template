@@ -81,7 +81,7 @@ locals {
               local.range[lz.address_space].first + local.range[lz.address_space].size <= local.range[supernet].first + local.range[supernet].size,
             false)
             ]) ? "" : (length(local.hubs[lz.region].landingzone_ranges) == 0
-            ? "the hub in ${lz.region} has no landing zone ranges yet: platform makes them (ipg-landingzones-${lz.hub_name_suffix}, from the hub's routing_supernet)"
+            ? "the hub in ${lz.region} has no landing zone ranges yet: platform makes them (ipg-landingzones-${lz.hub_name_suffix}, from customer.yaml's network)"
           : "network.address_space ${lz.address_space} is outside the hub's landing zone ranges (${join(", ", local.hubs[lz.region].landingzone_ranges)})"),
         ],
         !lz.connected || !local.is_range[lz.address_space] ? [] : [

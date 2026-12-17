@@ -1,6 +1,6 @@
 # Platform's hubs, found in the connectivity subscription by name: each region's hub network, its landing zones'
-# address ranges (the IP group ipg-landingzones-<suffix>, from the hub's routing_supernet), its firewall and its DNS
-# resolver. A region without a hub network and ranges has no hub.
+# address ranges (the IP group ipg-landingzones-<suffix>: the region's range, from customer.yaml's network), its
+# firewall and its DNS resolver. A region without a hub network and ranges has no hub.
 
 data "azapi_resource_list" "hub_networks" {
   type      = "Microsoft.Network/virtualNetworks@2024-05-01"
