@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.18.0...v0.19.0) (2026-12-17)
+
+
+### Features
+
+* platform/ and vending/ from internal-development, and vending/ in the release ([1988161](https://github.com/fortytwoservices/fortytwo-alz-template/commit/1988161826a676d80cf48c5796190be4aa21e65e))
+
 ## [0.18.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.17.1...v0.18.0) (2026-12-17)
 
 
