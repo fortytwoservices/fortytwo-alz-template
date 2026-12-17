@@ -19,7 +19,7 @@ Read by launchpad, platform and vending. A key added in a later release must be 
 | `primary_region` | yes | Where launchpad's and the platform's shared resources go |
 | `top_management_group_id` | yes | The top management group's **ID**, not its display name. Everything is built below it. `prepare.sh` asks for it, makes the group if it doesn't exist, and writes it here. Its display name plays no part. Older files gave the display name as `top_management_group`, with the ID the same but hyphens for spaces: that is still read when `top_management_group_id` isn't set |
 | `subscriptions` | yes | `management` and `connectivity`: subscription IDs. `identity` is optional while identity isn't deployed: leave it out, or give a placeholder (`00000000-0000-0000-0000-…`) |
-| `github.organization`, `github.repository` | yes | This repo |
+| `github.organization`, `github.repository` | yes | This repo. The case of the letters doesn't matter: the identities trust the names as GitHub spells them |
 | `github.plan` | no | `enterprise` (default) or `team`. Team allows no reviewers on environments in private repos |
 | `github.reviewers` | on Enterprise | `teams` (slugs) and `users` (logins) who approve each apply. They need access to the repo |
 | `github.require_approval` | no | true: someone other than its author approves a pull request to `main`. Default true. Replaces `github.required_approvals` (a number), which is still read when this isn't set |
