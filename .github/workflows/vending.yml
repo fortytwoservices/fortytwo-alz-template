@@ -1,7 +1,8 @@
 # Vending: plans and applies the vending/ root. Synced from Fortytwo: do not edit in a customer repo.
 # Everything that belongs to a landing zone, for each file in landingzones/<workload>/.
 # Pull requests plan in the GitHub environment vending-plan. A push to main plans, then applies in vending-apply once
-# its reviewers approve. A manual run plans, or plans and applies.
+# approved (_tf-apply.yml): by its reviewers, or on GitHub Team by re-running the run's failed jobs. With
+# github.apply_on_push false for vending (customer.yaml), a push only plans. A manual run plans, or plans and applies.
 name: Vending
 run-name: "Vending - terraform ${{ inputs.tf_action || (github.event_name == 'push' && 'apply' || 'plan') }} - by @${{ github.actor }}"
 
@@ -67,12 +68,13 @@ jobs:
     needs: plan
     if: >-
       github.ref == 'refs/heads/main' && needs.plan.outputs.exitcode == '2'
-      && (github.event_name == 'push' || inputs.tf_action == 'apply')
+      && ((github.event_name == 'push' && needs.plan.outputs.apply_on_push == 'true') || inputs.tf_action == 'apply')
     uses: ./.github/workflows/_tf-apply.yml
     with:
       environment: vending
       working_directory: vending
       runs_on: ${{ vars.RUNS_ON || '["ubuntu-latest"]' }}
+      plan_attempt: ${{ needs.plan.outputs.run_attempt }}
       github_app: true
       tf_log_level: ${{ inputs.tf_log_level || 'OFF' }}
     secrets: inherit

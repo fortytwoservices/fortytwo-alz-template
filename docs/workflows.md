@@ -15,14 +15,34 @@ and a combined caller that runs environments in order. Every action is pinned to
 | `platform.yml` | yes | `platform/**`, `config/**`, `.terraform-version` changes; by hand | The same for platform (settings from `platform/tfvars/prod/`), once `LAUNCHPAD_READY` is set |
 | `vending.yml` | yes | `vending/**`, `config/**`, `landingzones/**`, `templates/landingzone/**`, `.terraform-version` changes; by hand | The same for vending, once `LAUNCHPAD_READY` is set |
 | `_tf-plan.yml` | yes | called | Format, init, validate, and plan with `-detailed-exitcode`. Comments the plan on the pull request and writes it to the run page. On `main`, when an apply is wanted, keeps the plan as a GPG-encrypted artifact |
-| `_tf-apply.yml` | yes | called | Applies exactly that plan file, on `main`, in the apply environment. With `seed_states`, then writes an empty state for each listed state that is missing (launchpad: platform's and vending's) |
+| `_tf-apply.yml` | yes | called | Waits for approval (below), then applies exactly that plan file, on `main`, in the apply environment. With `seed_states`, then writes an empty state for each listed state that is missing (launchpad: platform's and vending's) |
 | `sync.yml` | yes | weekdays; by hand | Offers the newest Fortytwo release as a pull request (below) |
 | `fortytwo-files.yml` | yes | every pull request and push to `main` | Fails if a file a release put here was changed |
 | `release.yml` | no, Fortytwo only | push to `main` in Fortytwo's repo | release-please, then packs and attests the release archive |
 
 **A manual run** (`workflow_dispatch`) chooses `plan` or `apply` and a Terraform log level, as in the examples.
 
-**Apply runs only** on `main`, when the plan has changes (exit code 2), and on a push or a manual `apply`.
+**Apply runs only** on `main`, when the plan has changes (exit code 2), and on a push or a manual `apply`. A run from
+any other branch only plans. A push only plans where `apply_on_push` is false: `github.apply_on_push` in
+`customer.yaml` for launchpad, platform and vending, or `github.apply_on_push` in a landing zone's file. Launchpad and
+vending set it as `APPLY_ON_PUSH` on the plan environment.
+
+### Approving an apply
+
+Every apply waits for a person, who reads the plan first. How depends on the repository variable `APPLY_APPROVAL`,
+which launchpad sets from `github.plan` (vending in a landing zone repo):
+
+- **`environment`** (GitHub Enterprise): the apply environment's reviewers approve, when GitHub asks as the apply
+  starts.
+- **`rerun`** (GitHub Team), or not set: a private repo's environment can't have reviewers on GitHub Team, so the job
+  "Approve" stops the run before the apply, and the run fails. To apply: read the plan in the run, then click
+  **Re-run failed jobs** on the run's page. The apply then applies exactly the plan from the first attempt. Anyone
+  with write access to the repo may do it.
+  - **Re-run all jobs** plans again, so it stops again for that new plan: "Approve" passes only for a plan from an
+    earlier attempt than its own.
+  - **Not approved**, nothing is applied. The plan is kept 7 days, and Terraform refuses it if the state changed since.
+  - **In the workflow for all environments**, each environment stops in turn: the next one plans only after the one
+    before it applied, and its plan is approved the same way.
 
 ## In each landing zone repo (written by vending)
 
@@ -50,6 +70,7 @@ credential trusts only its own environment.
 | `TFSTATE_SUBSCRIPTION_ID` | variable, optional | both | when the state account is in another subscription than `AZURE_SUBSCRIPTION_ID` |
 | `TFPLAN_PASSPHRASE` | secret | both, the same value | the same |
 | `LANDINGZONE` | variable | both, landing zone environments only | vending: the landing zone's facts as JSON, passed to Terraform as `var.landingzone` |
+| `APPLY_ON_PUSH` | variable | `-plan` | launchpad, vending: `false` when a push to `main` only plans (`apply_on_push`) |
 
 Every caller of `_tf-plan.yml` and `_tf-apply.yml` passes `secrets: inherit`. A reusable workflow sees its environment's
 secrets, such as `TFPLAN_PASSPHRASE`, only when the caller passes secrets on, at every step of the chain: a landing
@@ -65,6 +86,8 @@ zone's `all-environments.yml` passes them to each `<env>.yml` too.
 - `GH_APP_CLIENT_ID` (variable) and `GH_APP_PRIVATE_KEY` (secret): the deploy App, for launchpad and vending.
 - `FORTYTWO_SYNC_APP_CLIENT_ID` and `FORTYTWO_SYNC_APP_PRIVATE_KEY`: the customer's sync App.
 - `FORTYTWO_SYNC_DELAY_DAYS` and `FORTYTWO_SOURCE_REPOSITORY`: optional.
+- `APPLY_APPROVAL`: how an apply is approved, `environment` or `rerun`, from `github.plan`, set by launchpad
+  ([Approving an apply](#approving-an-apply)).
 - `FORTYTWO_SYNC_TEMPLATES`: `false` when the customer keeps its own landing zone template, from
   `fortytwo.sync_templates` in `customer.yaml`, set by launchpad. Default true.
 
@@ -109,7 +132,7 @@ so reading its releases needs no access from Fortytwo. The sync uses one GitHub 
    no longer has go away; nothing else is touched. With `FORTYTWO_SYNC_TEMPLATES` false, `templates/` is left as it
    is and out of `.fortytwo/release.json`, so the integrity check doesn't check it either.
 4. **Open one pull request** on the branch `fortytwo/sync`, with the release notes in between. Its runs plan the
-   change, and each apply waits for its reviewers after the merge.
+   change, and each apply waits for approval after the merge.
 
 Fortytwo's terraform modules in `platform/` and `vending/` are not synced: Dependabot bumps them
 (`.github/dependabot.yml`), one pull request per root.

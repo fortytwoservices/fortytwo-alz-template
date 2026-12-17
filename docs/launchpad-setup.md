@@ -170,8 +170,10 @@ the GitHub repo and reviewers, and the two Apps' client IDs and key files. Then:
   script again. Turn it off afterwards.
 
 **4. Commit `config/customer.yaml` and push it to `main`.** That starts the first launchpad run.
-1. The workflow Launchpad (`launchpad.yml`) plans in `launchpad-plan`, then waits for a reviewer in
-   `launchpad-apply`. Platform and vending don't run yet: they wait for `LAUNCHPAD_READY`.
+1. The workflow Launchpad (`launchpad.yml`) plans in `launchpad-plan`, then waits for approval: on GitHub Enterprise
+   a reviewer of `launchpad-apply`, on GitHub Team a re-run of the run's failed jobs
+   ([workflows.md](workflows.md#approving-an-apply)). On Enterprise this first run asks both ways, as launchpad sets
+   `APPLY_APPROVAL` only in it. Platform and vending don't run yet: they wait for `LAUNCHPAD_READY`.
 2. The plan should show imports for what the script made. Everything else is new: this repo's setup, and the
    identities, state, role assignments and GitHub environments for platform and vending.
 3. Approve the apply. From then on, `main` changes only through pull requests.

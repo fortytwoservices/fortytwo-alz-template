@@ -50,7 +50,7 @@ resource "github_repository_environment_deployment_policy" "main" {
 
 # IDs and names only, no secrets.
 resource "github_actions_environment_variable" "this" {
-  for_each = local.environment_variables
+  for_each = merge(local.environment_variables, local.plan_variables)
 
   repository    = local.repository
   environment   = github_repository_environment.this[each.value.environment].environment
@@ -151,6 +151,15 @@ resource "github_actions_variable" "runs_on" {
   repository    = local.repository
   variable_name = "RUNS_ON"
   value         = jsonencode(local.runner_labels)
+}
+
+# How an apply is approved (_tf-apply.yml). environment: by the apply environment's reviewers (GitHub Enterprise).
+# rerun: each apply stops before it starts, and someone with write access re-runs the run's failed jobs (GitHub Team,
+# where a private repo's environment can't have reviewers). While it isn't set, applies stop that way too.
+resource "github_actions_variable" "apply_approval" {
+  repository    = local.repository
+  variable_name = "APPLY_APPROVAL"
+  value         = local.team ? "rerun" : "environment"
 }
 
 # false: the sync leaves templates/ alone, and the integrity check doesn't check it.

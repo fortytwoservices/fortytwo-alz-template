@@ -9,8 +9,16 @@ locals {
   organization = local.github.organization
   repository   = local.github.repository
 
-  # GitHub Team allows no reviewers on an environment in a private repo: there the pull request's approval is the review.
-  team           = try(local.github.plan, "enterprise") == "team"
+  # GitHub Team allows no reviewers on an environment in a private repo. There each apply stops before it starts, until
+  # someone re-runs the run's failed jobs (_tf-apply.yml, APPLY_APPROVAL).
+  team = try(local.github.plan, "enterprise") == "team"
+  # Whether a push to main applies each root, after approval, or only plans it (github.apply_on_push, default true):
+  # one true or false for all three, or one for each.
+  apply_on_push = {
+    for root in local.roots : root => coalesce(
+      try(tobool(local.github.apply_on_push), null), try(tobool(local.github.apply_on_push[root]), null), true
+    )
+  }
   reviewer_teams = toset(try(local.github.reviewers.teams, []))
   reviewer_users = toset(try(local.github.reviewers.users, []))
   # Someone other than its author approves a pull request to main (github.require_approval, default true). Before it
@@ -80,6 +88,12 @@ locals {
       } : "${key}/${name}" => { environment = key, name = name, value = value }
     }
   ]...)
+  # Read by the plan (_tf-plan.yml): false, and a push to main only plans the root.
+  plan_variables = {
+    for key, environment in local.environments : "${key}/APPLY_ON_PUSH" => {
+      environment = key, name = "APPLY_ON_PUSH", value = tostring(local.apply_on_push[environment.root])
+    } if environment.kind == "plan"
+  }
 }
 
 data "github_organization" "this" {
@@ -118,6 +132,12 @@ resource "terraform_data" "customer" {
     precondition {
       condition     = try(local.repository != "", false)
       error_message = "customer.yaml: github.repository must name this repo."
+    }
+    precondition {
+      condition = can(tobool(try(local.github.apply_on_push, true))) || try(alltrue([
+        for root, value in local.github.apply_on_push : contains(local.roots, root) && can(tobool(value))
+      ]), false)
+      error_message = "customer.yaml: github.apply_on_push is true or false, or launchpad, platform and vending, each true or false."
     }
     precondition {
       condition     = local.team || length(local.reviewer_teams) + length(local.reviewer_users) > 0
