@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.17.1](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.17.0...v0.17.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **workflows:** the apply jobs' names show when they're skipped ([c3e87f3](https://github.com/fortytwoservices/fortytwo-alz-template/commit/c3e87f307b7302307e87e546c3ef398f224b9539))
+* **workflows:** the apply jobs' names show when they're skipped ([ffe9664](https://github.com/fortytwoservices/fortytwo-alz-template/commit/ffe96647a06057a170df644542663610f4d37dbb))
+
 ## [0.17.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.16.3...v0.17.0) (2026-12-17)
 
 
