@@ -13,6 +13,7 @@ locals {
   all_ranges = toset(compact(flatten([
     [for lz in local.landingzones : concat([lz.address_space], [for subnet in lz.subnets : subnet.address_prefix])],
     [for hub in local.hubs : concat(hub.address_space, hub.landingzone_ranges)],
+    local.platform_ranges,
   ])))
   range = {
     for cidr in local.all_ranges : cidr => {
@@ -91,6 +92,12 @@ locals {
               local.range[space].first < local.range[lz.address_space].first + local.range[lz.address_space].size,
             false)
           ]) ? "network.address_space ${lz.address_space} overlaps a hub" : "",
+          anytrue([
+            for space in local.platform_ranges : try(
+              local.range[lz.address_space].first < local.range[space].first + local.range[space].size &&
+              local.range[space].first < local.range[lz.address_space].first + local.range[lz.address_space].size,
+            false)
+          ]) ? "network.address_space ${lz.address_space} overlaps the platform's management or identity network" : "",
           join(", ", [
             for other_key, other in local.networked : other_key if other_key != key && local.is_range[other.address_space] && (
               local.range[lz.address_space].first < local.range[other.address_space].first + local.range[other.address_space].size &&

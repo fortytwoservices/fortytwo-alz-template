@@ -47,7 +47,8 @@ variable "hubs" {
   }))
   description = <<-EOT
     The hub networks, by region. One must be in customer.yaml's primary_region. Their addresses come from
-    customer.yaml's network (connectivity.tf): the region's range, of which the hub takes the first /22.
+    customer.yaml's network (connectivity.tf): network.regions.<region>.connectivity, or else the first /22 of
+    the region's range.
     - `firewall`: an Azure Firewall. Defaults to none. `sku_tier` is Basic, Standard (default) or Premium; Basic has no
       DNS proxy. `threat_intelligence_mode` is Alert (default), Deny or Off; Basic is alert only.
     - `dns_resolver`: a DNS private resolver, which resolves the Private Link zones and the customer's own zones for
@@ -95,6 +96,19 @@ variable "firewall_rules" {
     - `network`: by address and port. `from` source ranges, by default the hub's region's range; `to` addresses,
       ranges or service tags (for example AzureMonitor); `ports`; `protocols` TCP, UDP, ICMP or Any. A Basic firewall
       takes no FQDNs here.
+  EOT
+  nullable    = false
+}
+
+variable "platform_network_subnets" {
+  type        = map(map(string))
+  default     = {}
+  description = <<-EOT
+    The subnets of the management and identity networks (networks.tf), by network: "<region>/management" or
+    "<region>/identity", then subnet name => address prefix, each inside the network's range from customer.yaml's
+    network.regions. Defaults to one subnet, the whole range. For example:
+      "swedencentral/identity" = { domain_controllers = "10.42.5.0/27", servers = "10.42.5.32/27" }
+    A subnet changed or taken away after it holds anything is replaced, with what is in it.
   EOT
   nullable    = false
 }

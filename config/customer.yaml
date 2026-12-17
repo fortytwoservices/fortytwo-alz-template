@@ -16,7 +16,11 @@ network:
   address_space: 10.42.0.0/16     # every network in Azure, in every region: must not overlap on-premises
   # regions:                      # each region's part, with a hub in more than one. Left out: primary_region has it all
   #   swedencentral: 10.42.0.0/17   # its hub takes the first /22, its landing zones the rest
-  #   norwayeast: 10.42.128.0/17
+  #   norwayeast:                   # or the long form, to set its platform networks' ranges (docs/configuration.md)
+  #     range: 10.42.128.0/17       # its landing zones' part
+  #     connectivity: 10.42.128.0/24   # the hub, a /24 or larger. Default: the first /22 of range
+  #     management: 10.42.129.0/24  # the management network. Default: none
+  #     identity: 10.42.130.0/25    # the identity network (needs subscriptions.identity). Default: none
 
 github:
   organization: fortytwoservices

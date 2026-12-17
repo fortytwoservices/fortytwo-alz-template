@@ -20,6 +20,17 @@ data "azapi_resource_list" "landingzone_ranges" {
   }
 }
 
+# The management and identity networks' ranges (the IP groups ipg-platform-<suffix>, from customer.yaml's network):
+# landing zones keep out of them.
+data "azapi_resource_list" "platform_ranges" {
+  type      = "Microsoft.Network/ipGroups@2024-05-01"
+  parent_id = local.connectivity
+
+  response_export_values = {
+    ranges = "value[?starts_with(name, 'ipg-platform-')].properties.ipAddresses[]"
+  }
+}
+
 data "azapi_resource_list" "firewalls" {
   type      = "Microsoft.Network/azureFirewalls@2024-05-01"
   parent_id = local.connectivity
@@ -52,6 +63,8 @@ data "azapi_resource_list" "dns_inbound_endpoints" {
 
 locals {
   firewalls = { for firewall in data.azapi_resource_list.firewalls.output.firewalls : firewall.location => firewall }
+  # Every management and identity network's range, in every region.
+  platform_ranges = compact(try(flatten([data.azapi_resource_list.platform_ranges.output.ranges]), []))
 
   # By region: the hub's network, its landing zones' ranges, its firewall's private address and policy (null without
   # a firewall), the DNS servers for its spokes (the resolver's inbound address; empty without one: Azure's DNS), and

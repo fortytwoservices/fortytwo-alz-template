@@ -19,8 +19,12 @@ Read by launchpad, platform and vending. A key added in a later release must be 
 | `primary_region` | yes | Where launchpad's and the platform's shared resources go |
 | `top_management_group_id` | yes | The top management group's **ID**, not its display name. Everything is built below it. `prepare.sh` asks for it, makes the group if it doesn't exist, and writes it here. Its display name plays no part. Older files gave the display name as `top_management_group`, with the ID the same but hyphens for spaces: that is still read when `top_management_group_id` isn't set |
 | `subscriptions` | yes | `management` and `connectivity`: subscription IDs. `identity` is optional while identity isn't deployed: leave it out, or give a placeholder (`00000000-0000-0000-0000-…`) |
-| `network.address_space` | yes | One IPv4 range for every network in Azure, in every region: the hubs and all landing zones, for example `10.42.0.0/16`. It must not overlap on-premises, or any other network it will be connected to. `prepare.sh` asks for it. Platform reads it; vending checks every landing zone against it |
-| `network.regions` | no | Each region's part of `network.address_space`, by region, with hubs in more than one: `{ swedencentral: 10.42.0.0/17, norwayeast: 10.42.128.0/17 }`. Every hub's region needs one; each is a /21 or larger, inside `network.address_space`, and the parts don't overlap. Without it, `primary_region` has all of `network.address_space`. A region's hub takes the first /22 of its part, and its landing zones the rest. Set a region's part before its hub is made: changing it later moves the hub |
+| `network.address_space` | yes | One IPv4 range for every network in Azure, in every region: the hubs, the management and identity networks and all landing zones, for example `10.42.0.0/16`. It must not overlap on-premises, or any other network it will be connected to. `prepare.sh` asks for it. Platform reads it; vending checks every landing zone against it |
+| `network.regions` | no | Each region's part of `network.address_space`, by region, with hubs in more than one: `{ swedencentral: 10.42.0.0/17, norwayeast: 10.42.128.0/17 }`. Every hub's region needs one; each is inside `network.address_space`, and the parts don't overlap. Without it, `primary_region` has all of `network.address_space`. A region is a range (as above), or the long form below, to set its platform networks' ranges. [The platform's networks](#the-platforms-networks) |
+| `network.regions.<region>.range` | no | The long form's range: the region's part, for its landing zones. Default, with one region only: `network.address_space` |
+| `network.regions.<region>.connectivity` | no | The hub's range, a /24 or larger. Default: the first /22 of the region's range, which must then be a /21 or larger |
+| `network.regions.<region>.management` | no | The management network's range. Default: none, and no management network |
+| `network.regions.<region>.identity` | no | The identity network's range. Default: none, and no identity network. Needs `subscriptions.identity` |
 | `github.organization`, `github.repository` | yes | This repo. The case of the letters doesn't matter: the identities trust the names as GitHub spells them |
 | `github.plan` | no | `enterprise` (default) or `team`. Team allows no reviewers on environments in private repos: there an apply runs as soon as it starts. To have a person start each apply, set `github.apply_on_push` to false |
 | `github.apply_on_push` | no | Whether a push to `main` plans and applies, or only plans. `true` or `false` for launchpad, platform and vending together, or one each: `{ launchpad: true, platform: false, vending: true }`. Default true. Only planned, a root applies when someone runs its workflow by hand with `apply` ([workflows.md](workflows.md#applying)) |
@@ -35,6 +39,34 @@ Read by launchpad, platform and vending. A key added in a later release must be 
 | `private_networking.private_dns_zones_resource_group_id` | no | The resource group of the Private Link zones the endpoints' names go in (`privatelink.blob.core.windows.net` and the others): `/subscriptions/<id>/resourceGroups/<group>`. Default: platform's, in the connectivity subscription |
 | `private_networking.public_network_access` | no | false: the state accounts and platform's services take nothing but their private endpoints. Default true. Needs `private_endpoints`, applied first, and self-hosted runners in `github.runner_labels` |
 | `launchpad` | no | `resource_group`, `storage_account` and `location` of what setup steps 4 and 5 made. Default `rg-<prefix>-launchpad`, `st<prefix>launchpadprod`, `primary_region`. `landingzone_identities_resource_group` and `landingzone_state_resource_group`: where vending makes the landing zones' identities and state accounts, default `rg-landingzone-identities-<prefix>-prod` and `rg-landingzone-state-<prefix>-prod` |
+
+### The platform's networks
+
+Each region with a hub has up to three networks of the platform's own, besides its landing zones':
+
+| Network | Range | Made |
+|---|---|---|
+| The hub, `vnet-hub-<suffix>` in connectivity | `connectivity`, or by default the first /22 of the region's range | Always |
+| `vnet-management-<suffix>` in management | `management` | Only when its range is given |
+| `vnet-identity-<suffix>` in identity | `identity` | Only when its range is given; identity's subscription is needed then, and only then |
+
+```yaml
+network:
+  address_space: 10.42.0.0/16
+  regions:
+    swedencentral:
+      range: 10.42.0.0/17          # its landing zones' part
+      connectivity: 10.42.0.0/24   # the hub
+      management: 10.42.1.0/24
+      identity: 10.42.2.0/25
+```
+
+- **Where they go:** anywhere inside `network.address_space`, inside the region's range or outside it. Landing zones keep out of them: vending refuses a landing zone that overlaps a hub, a management or an identity network.
+- **The checks:** a plan stops when a range isn't one, is outside `network.address_space`, overlaps another of the platform's networks or another region's range, when a hub is smaller than a /24, or when a network is set in a region without a hub.
+- **The hub's subnets** have a fixed place in its range, so that turning on a part later moves nothing else. A /23 or larger keeps the layout hubs have always had (the firewall's subnets and `GatewaySubnet` first, then Bastion and the DNS resolver in the second /24). A /24 is packed: the firewall's two /26s and `GatewaySubnet` as before, then the resolver's two /28s and Bastion's /26.
+- **The management and identity networks** are made like a landing zone's: in their own subscription and resource group (`rg-<role>-network-<suffix>`), with the hub's DNS servers, peered with the hub both ways, each subnet with its own NSG, and everything (`0.0.0.0/0`) routed to the hub's firewall. By default they have one subnet, the whole range; `platform_network_subnets` in `platform.tfvars` splits them. The platform's firewall rules (`firewall_rules`) apply to them too.
+- **Decide the ranges before the first platform apply.** Changing a range later replaces the network, and what is in it.
+- **Networks that exist already** can be taken over at their own ranges, with import blocks for the network and its subnets: their subnets must then match the layout above.
 
 ### Private networking
 
@@ -126,7 +158,7 @@ github:
 | `owner` | yes | A user's UPN: the `Owner` tag, and the owner of the landing zone's Entra groups |
 | `archetype` | yes | `corp`, `online` or `sandbox`: the management group, and so the policies. A sandbox is isolated: no peering, no route tables, no firewall rules |
 | `region` | yes | One of the platform's hubs (`platform/tfvars/prod/`: `hubs`) |
-| `network.address_space` | yes, except sandbox | The spoke's range. It must be inside its region's part of `customer.yaml`'s `network`, and overlap neither the hub (that part's first /22) nor another landing zone |
+| `network.address_space` | yes, except sandbox | The spoke's range. It must be inside its region's part of `customer.yaml`'s `network`, and overlap neither the hub, the management and identity networks, nor another landing zone |
 | `network.subnets.<key>.address_prefix` | yes | Inside the address space. The key names the subnet (`snet-<key>-<workload>-<env>`), its NSG and its route table |
 | `network.subnets.<key>.routes` | no | Extra routes for this subnet, by name: `address_prefix`, and `next_hop` (`firewall`, `Internet`, `VirtualNetworkGateway`, or an IP). The default route to the firewall is always there |
 | `internet_access` | no | HTTP and HTTPS to any name, through the hub's firewall. Default true |
