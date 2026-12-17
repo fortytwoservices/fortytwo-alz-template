@@ -1,23 +1,23 @@
-# Dependabot: keeps the Fortytwo modules that platform/ and vending/ call up to date, one pull request for each root.
-# Each pull request plans, so the plan shows what a new module version changes.
+# Dependabot: keeps the modules that platform/ calls up to date, in one pull request. It plans, so the plan shows what
+# a new module version changes.
 version: 2
 updates:
   - package-ecosystem: terraform
     directories:
       - /platform
-      - /vending
     schedule:
       interval: weekly
     groups:
       terraform-modules:
         patterns: ["*"]
 
-  # Fortytwo's source repo only. These update files a release replaces in customer repos (launchpad/ and the workflows),
-  # which the Fortytwo synced files integrity check would refuse there. Remove them when onboarding a customer
-  # (docs/launchpad-setup.md, "Step by step", step 1).
+  # Fortytwo's source repo only. These update files a release replaces in customer repos (launchpad/, vending/ and the
+  # workflows), which the Fortytwo synced files integrity check would refuse there. Remove them when onboarding a
+  # customer (docs/launchpad-setup.md, "Step by step", step 1).
   - package-ecosystem: terraform
     directories:
       - /launchpad
+      - /vending
     schedule:
       interval: weekly
     groups:
