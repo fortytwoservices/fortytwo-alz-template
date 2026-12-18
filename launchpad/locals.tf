@@ -33,10 +33,11 @@ locals {
 
   # Private networking (customer.yaml private_networking, private-endpoints.tf): a private endpoint for each state
   # account, then no public access. Read with defaults; the checks in private-endpoints.tf refuse what isn't valid.
-  private_networking         = try(coalesce(local.customer.private_networking, {}), {})
-  private_endpoints          = try(tobool(local.private_networking.private_endpoints), false)
-  public_network_access      = try(tobool(local.private_networking.public_network_access), true)
-  private_endpoint_subnet_id = try(tostring(local.private_networking.private_endpoint_subnet_id), "")
+  private_networking    = try(merge({}, local.customer.private_networking), {})
+  private_endpoints     = try(tobool(local.private_networking.private_endpoints), false)
+  public_network_access = try(tobool(local.private_networking.public_network_access), true)
+  # private_endpoint_subnet_id is no longer read (private-endpoints.tf): a plan refuses it, so it isn't left in place.
+  private_endpoint_subnet_given = try(local.private_networking.private_endpoint_subnet_id, null) != null
   # The sync keeps templates/ (the landing zone template) up to date, unless the customer has made it its own.
   sync_templates = try(local.customer.fortytwo.sync_templates, true)
 

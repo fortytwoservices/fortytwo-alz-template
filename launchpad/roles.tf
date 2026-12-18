@@ -48,7 +48,7 @@ locals {
     },
     # The landing zones' state accounts' private endpoints (private-endpoints.tf): in the subnet, names in the zone.
     local.private_endpoints ? {
-      "vending-apply/private-endpoint-subnet" = { identity = "vending-apply", role = azapi_resource.private_endpoints_role[0].name, scope = local.private_endpoint_subnet_id }
+      "vending-apply/private-endpoint-subnet" = { identity = "vending-apply", role = azapi_resource.private_endpoints_role[0].name, scope = local.landingzone_subnet_id }
       "vending-apply/private-dns-zone"        = { identity = "vending-apply", role = azapi_resource.private_endpoints_role[0].name, scope = local.private_dns_zone_id }
     } : {},
   )

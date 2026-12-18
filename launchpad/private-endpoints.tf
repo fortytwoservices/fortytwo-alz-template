@@ -1,22 +1,36 @@
 # Private networking for the state accounts (customer.yaml private_networking; docs/configuration.md, "Private
 # networking"):
-# - private_endpoints: launchpad's state account gets a private endpoint in private_endpoint_subnet_id, its name in
-#   the Private Link zone privatelink.blob.core.windows.net (platform's, in connectivity, or the one in
-#   private_dns_zones_resource_group_id). Vending may then do the same for each landing zone's state account:
-#   launchpad gives vending-apply the right to, on that subnet and zone only.
+# - private_endpoints: launchpad's state account gets a private endpoint in the subnet private_endpoints of the
+#   management network in its region (launchpad.location, by default primary_region), its name in the Private Link
+#   zone privatelink.blob.core.windows.net (platform's, in connectivity, or the one in
+#   private_dns_zones_resource_group_id). Vending does the same for each landing zone's state account, in
+#   primary_region: launchpad gives vending-apply the right to, on that subnet and the zone only.
+#   The subnet is platform's (networks.tf): customer.yaml's network.regions.<region>.management gives the network its
+#   range, platform.tfvars' platform_network_subnets["<region>/management"].private_endpoints the subnet its own. It
+#   is found here by its name in the management subscription; the plan stops until platform has made it.
 # - public_network_access false, once the private endpoints are there: the state accounts take nothing else. Every
 #   workflow, the landing zone repos' too, must then run on a self-hosted runner that reaches the subnet and resolves
 #   the zone (github.runner_labels).
 
 locals {
-  # /subscriptions/<id>/resourceGroups/<rg>/providers/Microsoft.Network/virtualNetworks/<vnet>/subnets/<subnet>
-  subnet_id_pattern          = "(?i)^/subscriptions/[0-9a-f-]{36}/resourceGroups/[^/]+/providers/Microsoft\\.Network/virtualNetworks/[^/]+/subnets/[^/]+$"
-  private_endpoint_subnet_ok = can(regex(local.subnet_id_pattern, local.private_endpoint_subnet_id))
-  # Where the subnet isn't given (and nothing uses them: count 0), IDs of the right form all the same, as the
-  # provider checks the form.
+  # Each state account's region, and the private_endpoints subnet of the management network there, as found.
+  private_endpoint_regions = { launchpad = local.launchpad.location, landingzones = local.region }
+  private_endpoint_subnets_found = {
+    for region in distinct(values(local.private_endpoint_regions)) : region => flatten([
+      for network in try(data.azapi_resource_list.management_networks[0].output.networks, []) : coalesce(network.subnets, [])
+      if lower(replace(network.location, " ", "")) == lower(region)
+    ])
+  }
+  private_endpoint_subnet_ids = {
+    for use, region in local.private_endpoint_regions : use => length(local.private_endpoint_subnets_found[region]) == 1 ? local.private_endpoint_subnets_found[region][0] : ""
+  }
+  private_endpoint_regions_missing = distinct([for use, region in local.private_endpoint_regions : region if local.private_endpoint_subnet_ids[use] == ""])
+  private_endpoint_subnet_ok       = length(local.private_endpoint_regions_missing) == 0
+  private_endpoint_subnet_id       = local.private_endpoint_subnet_ids.launchpad
+  # Until the subnet is found (and nothing uses it), an ID of the right form all the same, as the provider checks it.
   unused_id                     = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/unused/providers/Microsoft.Network/virtualNetworks/unused/subnets/unused"
-  private_endpoint_network_id   = join("/", slice(split("/", local.private_endpoint_subnet_ok ? local.private_endpoint_subnet_id : local.unused_id), 0, 9))
-  private_endpoint_subscription = join("/", slice(split("/", local.private_endpoint_subnet_ok ? local.private_endpoint_subnet_id : local.unused_id), 0, 3))
+  landingzone_subnet_id         = local.private_endpoint_subnet_ok ? local.private_endpoint_subnet_ids.landingzones : local.unused_id
+  private_endpoint_subscription = local.management
 
   # The zone: the one in private_dns_zones_resource_group_id, or platform's, found in connectivity by its name.
   private_dns_zones_setting = trimsuffix(try(tostring(local.private_networking.private_dns_zones_resource_group_id), ""), "/")
@@ -36,25 +50,16 @@ locals {
   state_private_endpoints_approved = try(data.azapi_resource_list.state_private_endpoint_connections[0].output.approved, [])
 }
 
-data "azapi_resource" "private_endpoint_subnet" {
-  count = local.private_endpoints && local.private_endpoint_subnet_ok ? 1 : 0
+# The management networks and their private_endpoints subnets (platform's, networks.tf), by their names.
+data "azapi_resource_list" "management_networks" {
+  count = local.private_endpoints ? 1 : 0
 
-  type             = "Microsoft.Network/virtualNetworks/subnets@2024-05-01"
-  resource_id      = local.private_endpoint_subnet_ok ? local.private_endpoint_subnet_id : local.unused_id
-  ignore_not_found = true
+  type      = "Microsoft.Network/virtualNetworks@2024-05-01"
+  parent_id = local.management
 
-  response_export_values = []
-}
-
-# The private endpoint goes in the subnet's network's region.
-data "azapi_resource" "private_endpoint_network" {
-  count = local.private_endpoints && local.private_endpoint_subnet_ok ? 1 : 0
-
-  type             = "Microsoft.Network/virtualNetworks@2024-05-01"
-  resource_id      = local.private_endpoint_network_id
-  ignore_not_found = true
-
-  response_export_values = []
+  response_export_values = {
+    networks = "value[?starts_with(name, 'vnet-management-')].{location: location, subnets: properties.subnets[?starts_with(name, 'snet-private-endpoints-management-')].id}"
+  }
 }
 
 data "azapi_resource_list" "blob_zones" {
@@ -102,12 +107,12 @@ resource "terraform_data" "private_networking" {
       error_message = "customer.yaml: private_networking.private_endpoints and private_networking.public_network_access are true or false."
     }
     precondition {
-      condition     = !local.private_endpoints || local.private_endpoint_subnet_ok
-      error_message = "customer.yaml: private_networking.private_endpoints needs private_networking.private_endpoint_subnet_id, a subnet's resource ID: /subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Network/virtualNetworks/<network>/subnets/<subnet>."
+      condition     = !local.private_endpoint_subnet_given
+      error_message = "customer.yaml: private_networking.private_endpoint_subnet_id is no longer used: take it away. The private endpoints go in the subnet private_endpoints of the management network in their region (docs/configuration.md, \"Private networking\")."
     }
     precondition {
-      condition     = !local.private_endpoints || !local.private_endpoint_subnet_ok || try(data.azapi_resource.private_endpoint_subnet[0].exists, false)
-      error_message = "customer.yaml: private_networking.private_endpoint_subnet_id, ${local.private_endpoint_subnet_id}, doesn't exist, or launchpad-plan can't read it: the subnet must be in a subscription below ${local.top_id}."
+      condition     = !local.private_endpoints || local.private_endpoint_subnet_ok
+      error_message = "private_networking.private_endpoints needs the subnet private_endpoints in the management network in ${join(" and ", local.private_endpoint_regions_missing)}, where ${local.launchpad.location == local.region ? "launchpad's and the landing zones' state accounts are" : "launchpad's (${local.launchpad.location}) or the landing zones' (${local.region}) state accounts are"}. Platform makes it: customer.yaml's network.regions.<region>.management gives the network its range, platform.tfvars' platform_network_subnets[\"<region>/management\"] = { private_endpoints = \"<range>\" } the subnet. Apply platform, then launchpad."
     }
     precondition {
       condition     = local.private_dns_zones_ok
@@ -138,7 +143,7 @@ resource "azapi_resource" "state_private_endpoint" {
   type      = "Microsoft.Network/privateEndpoints@2024-05-01"
   name      = "pep-${local.launchpad.storage_account}-blob"
   parent_id = azapi_resource.resource_group.id
-  location  = data.azapi_resource.private_endpoint_network[0].location
+  location  = local.launchpad.location
   tags      = local.tags
   body = {
     properties = {

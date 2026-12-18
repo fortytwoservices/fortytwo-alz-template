@@ -34,8 +34,7 @@ Read by launchpad, platform and vending. A key added in a later release must be 
 | `github.landingzone_repository_prefix`, `github.landingzone_repository_suffix` | no | The landing zone repos' names: `<prefix>-<workload>-<suffix>`. No prefix by default; the suffix is `infrastructure` by default. With prefix `alz`: `alz-app1-infrastructure` |
 | `github.runner_labels` | no | The runner labels every workflow runs on, in this repo and in every landing zone repo: a job runs on a runner that has all of them, for example `[self-hosted, linux, azure]`. Default `[ubuntu-latest]`, GitHub's hosted runners. Launchpad sets it as `RUNS_ON` here, vending on each landing zone repo. What a self-hosted runner needs: [workflows.md](workflows.md#self-hosted-runners) |
 | `fortytwo.sync_templates` | no | false: the landing zone template (`templates/`) is the customer's own, and the Fortytwo sync leaves it alone. Default true. Launchpad sets it as `FORTYTWO_SYNC_TEMPLATES` |
-| `private_networking.private_endpoints` | no | true: every state account, launchpad's and each landing zone's, and each service platform makes with a public endpoint, gets a private endpoint in `private_endpoint_subnet_id`. Default false. [Private networking](#private-networking) |
-| `private_networking.private_endpoint_subnet_id` | with `private_endpoints` | The subnet's resource ID: `/subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Network/virtualNetworks/<network>/subnets/<subnet>`. In a subscription below the top management group; the endpoints go in its network's region |
+| `private_networking.private_endpoints` | no | true: every state account, launchpad's and each landing zone's, and each service platform makes with a public endpoint, gets a private endpoint in the subnet `private_endpoints` of the management network in its region. Default false. [Private networking](#private-networking) |
 | `private_networking.private_dns_zones_resource_group_id` | no | The resource group of the Private Link zones the endpoints' names go in (`privatelink.blob.core.windows.net` and the others): `/subscriptions/<id>/resourceGroups/<group>`. Default: platform's, in the connectivity subscription |
 | `private_networking.public_network_access` | no | false: the state accounts and platform's services take nothing but their private endpoints. Default true. Needs `private_endpoints`, applied first, and self-hosted runners in `github.runner_labels` |
 | `launchpad` | no | `resource_group`, `storage_account` and `location` of what setup steps 4 and 5 made. Default `rg-<prefix>-launchpad`, `st<prefix>launchpadprod`, `primary_region`. `landingzone_identities_resource_group` and `landingzone_state_resource_group`: where vending makes the landing zones' identities and state accounts, default `rg-landingzone-identities-<prefix>-prod` and `rg-landingzone-state-<prefix>-prod` |
@@ -103,34 +102,59 @@ The landing zones' own resources aren't covered: the ALZ policies on `corp` deny
 their private endpoints' names in platform's zones.
 
 ```yaml
+# config/customer.yaml
+network:
+  address_space: 10.42.0.0/16
+  regions:
+    swedencentral:
+      management: 10.42.4.0/24     # the management network: needed for the subnet below
 github:
   runner_labels: [self-hosted, linux]
 private_networking:
   private_endpoints: true
-  private_endpoint_subnet_id: /subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Network/virtualNetworks/<network>/subnets/<subnet>
   public_network_access: false
 ```
 
-- **The subnet** holds the private endpoints: one address for each. The runners must reach it on port 443: from the
-  same network, or through the hub's firewall with a rule that allows it. It must be in a subscription below the top
-  management group, where launchpad and platform have their rights.
+```hcl
+# platform/tfvars/prod/platform.tfvars
+platform_network_subnets = {
+  "swedencentral/management" = { private_endpoints = "10.42.4.0/26" }
+}
+```
+
+- **The subnet** is always the one called `private_endpoints` in the management network of the resource's region:
+  `snet-private-endpoints-management-<suffix>`. Nothing in `customer.yaml` names it. You add it by hand, in
+  `platform_network_subnets`, because it needs room in the management network's range and that is a decision to make
+  on purpose. It holds one address for each endpoint, and each resource has one endpoint.
+- **Why the management network:** it is peered with the hub only, so a landing zone, the runners' included, reaches the
+  endpoints through the hub's firewall, with a rule that allows port 443. Not the hub: a landing zone reaches the hub's
+  own subnets straight over its peering, past the firewall.
+- **Which region's:** each endpoint goes in its own resource's region, never another region's. The state accounts,
+  launchpad's and the landing zones', are in `primary_region` (launchpad's in `launchpad.location` when that is set);
+  platform's services are in theirs. A region with such a resource needs a management network with the subnet, and the
+  plans stop until it has one.
+- **How it's found:** platform builds the subnet from its own settings. Launchpad and vending look in the management
+  subscription for a `vnet-management-*` network in the region with a `snet-private-endpoints-management-*` subnet.
 - **The names** go in platform's Private Link zones, such as `privatelink.blob.core.windows.net`, which are linked to
   the hubs; or in those of another resource group, `private_dns_zones_resource_group_id`. The runners must resolve
   through the hub: their network's DNS server is the hub's DNS resolver (platform's `dns_resolver`), or the zones are
   linked to their network.
-- **Vending's rights:** launchpad gives `vending-apply` a custom role, `<prefix> state private endpoints`, on the subnet
-  and on the blob zone: to put endpoints in the one and their names in the other. Vending's plan stops until it has it.
+- **Vending's rights:** launchpad gives `vending-apply` a custom role, `<prefix> state private endpoints`, on the
+  subnet in `primary_region` and on the blob zone: to put endpoints in the one and their names in the other. Vending's plan stops until it has it.
 
 **Turning it on, in this order:**
 1. Self-hosted runners that reach the subnet and resolve through the hub, available to this repo and to the landing
-   zone repos (an organization runner group that allows them). Set `github.runner_labels`, and push: launchpad sets
-   `RUNS_ON`. From then on every workflow runs on them, everything still public.
-2. `private_endpoints: true` and the subnet, in one pull request. Launchpad makes its account's endpoint and gives
-   vending its role; then run vending (its plan stops until launchpad has applied), which makes one for each landing
-   zone's account, and platform, which makes its services'.
-3. Check that a runner resolves `<account>.blob.core.windows.net` to the endpoint's private address
+   zone repos (an organization runner group that allows them). They live in a landing zone of their own. Set
+   `github.runner_labels`, and push: launchpad sets `RUNS_ON`. From then on every workflow runs on them, everything
+   still public.
+2. The management network's range (`network.regions.<region>.management`) and its `private_endpoints` subnet
+   (`platform_network_subnets`). Apply platform.
+3. `private_endpoints: true`. Launchpad makes its account's endpoint and gives vending its role; then run vending (its
+   plan stops until launchpad has applied), which makes one for each landing zone's account, and platform, which makes
+   its services'.
+4. Check that a runner resolves `<account>.blob.core.windows.net` to the endpoint's private address
    (`nslookup st<prefix>launchpadprod.blob.core.windows.net`).
-4. `public_network_access: false`. Launchpad and platform refuse it while their endpoints aren't there and approved,
+5. `public_network_access: false`. Launchpad and platform refuse it while their endpoints aren't there and approved,
    and all three refuse it while `github.runner_labels` names only GitHub's hosted runners.
 
 **Afterwards:** nothing outside the network reaches the state: not the portal's storage browser, not a laptop.
