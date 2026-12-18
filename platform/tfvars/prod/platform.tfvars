@@ -62,6 +62,7 @@ firewall_rules = {
 # gives them a range: left out, one subnet, the whole range. A hub (connectivity): subnets beside its own, outside the
 # places its layout keeps (docs/configuration.md, "The platform's networks"); left out, none.
 # platform_network_subnets = {
-#   "swedencentral/connectivity" = { private_endpoints = "10.42.2.0/26" }
+#   "swedencentral/connectivity" = { appliances = "10.42.2.0/26" }   # landing zones reach it past the firewall
+#   "swedencentral/management"   = { private_endpoints = "10.42.4.0/26" }
 #   "swedencentral/identity"     = { domain_controllers = "10.42.5.0/27", servers = "10.42.5.32/27" }
 # }

@@ -75,10 +75,17 @@ network:
 
   ```hcl
   platform_network_subnets = {
-    "swedencentral/connectivity" = { private_endpoints = "10.42.2.0/26" }
+    "swedencentral/connectivity" = { appliances = "10.42.2.0/26" }
+    "swedencentral/management"   = { private_endpoints = "10.42.4.0/26" }
     "swedencentral/identity"     = { domain_controllers = "10.42.5.0/27", servers = "10.42.5.32/27" }
   }
   ```
+
+  **The firewall doesn't stand between a landing zone and a hub subnet.** A landing zone sends everything
+  (`0.0.0.0/0`) to the firewall, but its peering gives it the hub's range as a more specific route, so it reaches a
+  subnet in the hub straight over the peering. What must sit behind the firewall, such as private endpoints, belongs
+  in the management or identity network: those are peered with the hub only, so a landing zone reaches them through
+  the firewall.
 - **Decide the ranges before the first platform apply.** Changing a range later replaces the network, and what is in it.
 - **Networks that exist already** can be taken over at their own ranges, with import blocks for the network and its subnets: their subnets must then match the layout above.
 

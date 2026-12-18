@@ -9,6 +9,8 @@
 # The hubs' own subnets (connectivity.tf) are the hub module's. platform_network_subnets may add others to a hub
 # ("<region>/connectivity"), anywhere in its range but the places its layout keeps for the firewall, gateway, Bastion
 # and resolver, turned on or not. Each has its own NSG, and with a firewall, the hub's route table: everything to it.
+# Landing zones reach them straight over their peering (the hub's range is a more specific route than their 0.0.0.0/0
+# to the firewall): what must sit behind the firewall belongs in the management or identity network.
 
 locals {
   platform_network_details = {
