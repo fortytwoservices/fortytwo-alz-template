@@ -1,9 +1,9 @@
 # Private networking for platform's own services (customer.yaml private_networking; docs/configuration.md, "Private
 # networking"), the same settings launchpad and vending follow for the state accounts:
-# - private_endpoints: every service in private_endpoint_services gets a private endpoint in
-#   private_endpoint_subnet_id, its name in its Private Link zones (dns.tf, or the ones in
-#   private_dns_zones_resource_group_id). With a subnet by region, each goes in its service's region's subnet
-#   (region, by default primary_region), never another's.
+# - private_endpoints: every service in private_endpoint_services gets a private endpoint in the subnet
+#   private_endpoints of the management network in its region (region, by default primary_region; networks.tf), its
+#   name in its Private Link zones (dns.tf, or the ones in private_dns_zones_resource_group_id). The subnet is one of
+#   platform_network_subnets["<region>/management"], given by hand: there must be room for it in the network's range.
 # - public_network_access false, once those endpoints are there and approved: the services take nothing else.
 #
 # Platform makes no such service yet. One it makes later sets its public access from the settings, and gets its
@@ -48,19 +48,8 @@ locals {
   private_networking    = try(merge({}, local.customer.private_networking), {})
   private_endpoints     = try(tobool(local.private_networking.private_endpoints), false)
   public_network_access = try(tobool(local.private_networking.public_network_access), true)
-  # private_endpoint_subnet_id: one subnet's ID for every region, or a subnet's ID by region.
-  subnet_id_pattern                  = "(?i)^/subscriptions/[0-9a-f-]{36}/resourceGroups/[^/]+/providers/Microsoft\\.Network/virtualNetworks/[^/]+/subnets/[^/]+$"
-  private_endpoint_subnet_setting    = try(local.private_networking.private_endpoint_subnet_id, null)
-  private_endpoint_subnets_by_region = local.private_endpoint_subnet_setting != null && can(keys(local.private_endpoint_subnet_setting))
-  private_endpoint_subnet_map = local.private_endpoint_subnets_by_region ? {
-    for region in keys(local.private_endpoint_subnet_setting) : region => try(tostring(local.private_endpoint_subnet_setting[region]), "")
-  } : {}
-  private_endpoint_subnet_all = local.private_endpoint_subnets_by_region || local.private_endpoint_subnet_setting == null ? "" : try(tostring(local.private_endpoint_subnet_setting), "")
-  private_endpoint_subnet_ok = local.private_endpoint_subnets_by_region ? length(local.private_endpoint_subnet_map) > 0 && alltrue([
-    for id in values(local.private_endpoint_subnet_map) : can(regex(local.subnet_id_pattern, id))
-  ]) : can(regex(local.subnet_id_pattern, local.private_endpoint_subnet_all))
-  # Where the subnet isn't given (and nothing uses them), an ID of the right form all the same.
-  unused_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/unused/providers/Microsoft.Network/virtualNetworks/unused/subnets/unused"
+  # private_endpoint_subnet_id is no longer read: a plan refuses it, so it isn't left in place.
+  private_endpoint_subnet_given = try(local.private_networking.private_endpoint_subnet_id, null) != null
 
   # The zones: platform's own (dns.tf), or those in private_dns_zones_resource_group_id.
   private_dns_zones_setting = trimsuffix(try(tostring(local.private_networking.private_dns_zones_resource_group_id), ""), "/")
@@ -68,6 +57,15 @@ locals {
 
   runner_labels  = try(local.customer.github.runner_labels, ["ubuntu-latest"])
   hosted_runners = alltrue([for label in local.runner_labels : can(regex("^(ubuntu|windows|macos)-(latest|[0-9.]+)(-arm|-arm64|-large|-xlarge)?$", label))])
+
+  # Each service's region, and each region's private_endpoints subnet: management's, from platform_network_subnets.
+  service_regions = { for key, service in local.private_endpoint_services : key => try(coalesce(service.region, local.region), local.region) }
+  private_endpoint_subnet_ids = {
+    for key, network in local.platform_network_details : network.region => join("/", [
+      network.subscription_id, "resourceGroups", network.resource_group, "providers/Microsoft.Network/virtualNetworks", network.name,
+      "subnets", network.subnets["private_endpoints"].name,
+    ]) if network.role == "management" && contains(keys(network.subnets), "private_endpoints")
+  }
 
   # Each service's private endpoint: in its own resource group, named after it and its group ID.
   service_private_endpoints = {
@@ -77,24 +75,13 @@ locals {
       zones          = local.private_link_services[service.service].zones
       resource_group = join("/", slice(split("/", service.resource_id), 0, 5))
       name           = "pep-${element(split("/", service.resource_id), -1)}-${local.private_link_services[service.service].group_id}"
-      region         = try(coalesce(service.region, local.region), local.region)
-      # Its region's subnet, or the one for every region.
-      subnet_id = local.private_endpoint_subnets_by_region ? lookup(local.private_endpoint_subnet_map, try(coalesce(service.region, local.region), local.region), "") : local.private_endpoint_subnet_all
+      region         = local.service_regions[key]
+      # The subnet private_endpoints of its region's management network, when there is one (networks.tf).
+      subnet_id = try(local.private_endpoint_subnet_ids[local.service_regions[key]], "")
     }
   }
-  # The regions of services without a subnet; the subnets read: each one used.
+  # The regions of services without a private_endpoints subnet.
   private_endpoint_regions_missing = distinct([for service in local.service_private_endpoints : service.region if service.subnet_id == ""])
-  private_endpoint_subnets_used = local.private_endpoints && local.private_endpoint_subnet_ok && length(local.private_endpoint_regions_missing) == 0 ? toset([
-    for service in local.service_private_endpoints : service.subnet_id
-  ]) : toset([])
-  private_endpoint_subnets_missing = [
-    for id in local.private_endpoint_subnets_used : id if !try(data.azapi_resource.private_endpoint_subnet[id].exists, false)
-  ]
-  # By region: a subnet whose network is in another region than its service.
-  private_endpoint_subnets_misplaced = local.private_endpoint_subnets_by_region ? distinct([
-    for service in local.service_private_endpoints : "${service.region}: ${service.subnet_id} is in ${data.azapi_resource.private_endpoint_network[service.subnet_id].location}"
-    if contains(local.private_endpoint_subnets_used, service.subnet_id) && lower(replace(try(data.azapi_resource.private_endpoint_network[service.subnet_id].location, service.region), " ", "")) != lower(service.region)
-  ]) : []
   service_zones_missing = distinct(flatten([
     for service in local.service_private_endpoints : [
       for zone in service.zones : zone if local.private_dns_zones_setting == "" && !contains(local.private_dns_zones, zone)
@@ -113,27 +100,6 @@ locals {
     for key, endpoint in data.azapi_resource.service_private_endpoint : key
     if !endpoint.exists || try(endpoint.output.status, "") != "Approved"
   ]
-}
-
-data "azapi_resource" "private_endpoint_subnet" {
-  for_each = local.private_endpoint_subnets_used
-
-  type             = "Microsoft.Network/virtualNetworks/subnets@2024-05-01"
-  resource_id      = each.key
-  ignore_not_found = true
-
-  response_export_values = []
-}
-
-# A private endpoint goes in its subnet's network's region.
-data "azapi_resource" "private_endpoint_network" {
-  for_each = local.private_endpoint_subnets_used
-
-  type             = "Microsoft.Network/virtualNetworks@2024-05-01"
-  resource_id      = join("/", slice(split("/", each.key), 0, 9))
-  ignore_not_found = true
-
-  response_export_values = []
 }
 
 data "azapi_resource" "private_dns_zone" {
@@ -172,16 +138,12 @@ resource "terraform_data" "private_networking" {
       error_message = "customer.yaml: private_networking.private_endpoints and private_networking.public_network_access are true or false."
     }
     precondition {
-      condition     = !local.private_endpoints || local.private_endpoint_subnet_ok
-      error_message = "customer.yaml: private_networking.private_endpoints needs private_networking.private_endpoint_subnet_id: a subnet's resource ID, /subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Network/virtualNetworks/<network>/subnets/<subnet>, for every region, or one by region: { <region>: <subnet's ID>, ... }."
+      condition     = !local.private_endpoint_subnet_given
+      error_message = "customer.yaml: private_networking.private_endpoint_subnet_id is no longer used: take it away. The private endpoints go in the subnet private_endpoints of the management network in their region (docs/configuration.md, \"Private networking\")."
     }
     precondition {
-      condition     = !local.private_endpoints || !local.private_endpoint_subnet_ok || length(local.private_endpoint_regions_missing) == 0
-      error_message = "customer.yaml: private_networking.private_endpoint_subnet_id has no subnet for ${join(", ", local.private_endpoint_regions_missing)}, where platform has a service with a private endpoint: each endpoint goes in its service's region."
-    }
-    precondition {
-      condition     = length(local.private_endpoint_subnets_misplaced) == 0
-      error_message = "customer.yaml: private_networking.private_endpoint_subnet_id, by region, gives a subnet in another region: ${join("; ", local.private_endpoint_subnets_misplaced)}."
+      condition     = !local.private_endpoints || length(local.private_endpoint_regions_missing) == 0
+      error_message = "private_networking.private_endpoints needs the subnet private_endpoints in the management network in ${join(" and ", local.private_endpoint_regions_missing)}, where platform has a service with a private endpoint: customer.yaml's network.regions.<region>.management gives the network its range, platform.tfvars' platform_network_subnets[\"<region>/management\"] = { private_endpoints = \"<range>\" } the subnet, with room for it in that range."
     }
     precondition {
       condition     = local.private_dns_zones_ok
@@ -194,10 +156,6 @@ resource "terraform_data" "private_networking" {
     precondition {
       condition     = local.public_network_access || !local.hosted_runners
       error_message = "customer.yaml: private_networking.public_network_access false needs github.runner_labels: self-hosted runners that reach the private endpoints. GitHub's hosted runners (${join(", ", local.runner_labels)}) can't."
-    }
-    precondition {
-      condition     = length(local.private_endpoint_subnets_missing) == 0
-      error_message = "customer.yaml: private_networking.private_endpoint_subnet_id: ${join(", ", local.private_endpoint_subnets_missing)} doesn't exist, or platform-plan can't read it: a subnet must be in a subscription below ${local.top_id}."
     }
     precondition {
       condition     = !local.private_endpoints || length(local.service_zones_missing) == 0
@@ -220,7 +178,7 @@ resource "azapi_resource" "service_private_endpoint" {
   type      = "Microsoft.Network/privateEndpoints@2024-05-01"
   name      = each.value.name
   parent_id = each.value.resource_group
-  location  = data.azapi_resource.private_endpoint_network[each.value.subnet_id].location
+  location  = each.value.region
   tags      = local.tags
   body = {
     properties = {
@@ -235,8 +193,9 @@ resource "azapi_resource" "service_private_endpoint" {
 
   response_export_values = []
 
-  # After the checks, and after every service in private_endpoint_services: their IDs are built from names.
-  depends_on = [terraform_data.private_networking]
+  # After the checks, the subnet (in its network), and every service in private_endpoint_services: their IDs are built
+  # from names.
+  depends_on = [terraform_data.private_networking, azapi_resource.platform_network]
 }
 
 # The endpoint's names in its zones, with its private addresses.

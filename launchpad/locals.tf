@@ -36,13 +36,8 @@ locals {
   private_networking    = try(merge({}, local.customer.private_networking), {})
   private_endpoints     = try(tobool(local.private_networking.private_endpoints), false)
   public_network_access = try(tobool(local.private_networking.public_network_access), true)
-  # private_endpoint_subnet_id: one subnet's ID for every region, or a subnet's ID by region.
-  private_endpoint_subnet_setting    = try(local.private_networking.private_endpoint_subnet_id, null)
-  private_endpoint_subnets_by_region = local.private_endpoint_subnet_setting != null && can(keys(local.private_endpoint_subnet_setting))
-  private_endpoint_subnet_map = local.private_endpoint_subnets_by_region ? {
-    for region in keys(local.private_endpoint_subnet_setting) : region => try(tostring(local.private_endpoint_subnet_setting[region]), "")
-  } : {}
-  private_endpoint_subnet_all = local.private_endpoint_subnets_by_region || local.private_endpoint_subnet_setting == null ? "" : try(tostring(local.private_endpoint_subnet_setting), "")
+  # private_endpoint_subnet_id is no longer read (private-endpoints.tf): a plan refuses it, so it isn't left in place.
+  private_endpoint_subnet_given = try(local.private_networking.private_endpoint_subnet_id, null) != null
   # The sync keeps templates/ (the landing zone template) up to date, unless the customer has made it its own.
   sync_templates = try(local.customer.fortytwo.sync_templates, true)
 
