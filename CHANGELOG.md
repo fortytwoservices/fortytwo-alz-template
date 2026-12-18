@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.25.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.24.0...v0.25.0) (2026-12-18)
+
+
+### Features
+
+* **platform:** subnets of the customer's own in the hubs ([801a13b](https://github.com/fortytwoservices/fortytwo-alz-template/commit/801a13bee6f416cb11df0c1dd5b076ddf09f0646))
+* **platform:** subnets of the customer's own in the hubs ([dafbf1b](https://github.com/fortytwoservices/fortytwo-alz-template/commit/dafbf1be1e20e79e29d9481b496dd3a19465e66a))
+* private endpoint subnets by region ([a70392e](https://github.com/fortytwoservices/fortytwo-alz-template/commit/a70392e031f207b7bf196c1c9b2234f5c591171a))
+* private endpoints in the management network's private_endpoints subnet ([2b03316](https://github.com/fortytwoservices/fortytwo-alz-template/commit/2b03316e5294d0730fbd3bcac3ef183b2e6efc09))
+* private endpoints in the management network's private_endpoints subnet ([a4e0c7d](https://github.com/fortytwoservices/fortytwo-alz-template/commit/a4e0c7d653e32f719e348429ab4c98c78e039100))
+
 ## [0.24.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.23.0...v0.24.0) (2026-12-17)
 
 
