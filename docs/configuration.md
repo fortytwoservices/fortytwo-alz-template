@@ -35,7 +35,7 @@ Read by launchpad, platform and vending. A key added in a later release must be 
 | `github.runner_labels` | no | The runner labels every workflow runs on, in this repo and in every landing zone repo: a job runs on a runner that has all of them, for example `[self-hosted, linux, azure]`. Default `[ubuntu-latest]`, GitHub's hosted runners. Launchpad sets it as `RUNS_ON` here, vending on each landing zone repo. What a self-hosted runner needs: [workflows.md](workflows.md#self-hosted-runners) |
 | `fortytwo.sync_templates` | no | false: the landing zone template (`templates/`) is the customer's own, and the Fortytwo sync leaves it alone. Default true. Launchpad sets it as `FORTYTWO_SYNC_TEMPLATES` |
 | `private_networking.private_endpoints` | no | true: every state account, launchpad's and each landing zone's, and each service platform makes with a public endpoint, gets a private endpoint in `private_endpoint_subnet_id`. Default false. [Private networking](#private-networking) |
-| `private_networking.private_endpoint_subnet_id` | with `private_endpoints` | The subnet's resource ID: `/subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Network/virtualNetworks/<network>/subnets/<subnet>`. In a subscription below the top management group; the endpoints go in its network's region |
+| `private_networking.private_endpoint_subnet_id` | with `private_endpoints` | The subnet's resource ID, `/subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Network/virtualNetworks/<network>/subnets/<subnet>`, for every region; or a subnet's ID by region, `{ swedencentral: <ID>, norwayeast: <ID> }`, where each endpoint goes in its resource's region's subnet. In a subscription below the top management group. [Private networking](#private-networking) |
 | `private_networking.private_dns_zones_resource_group_id` | no | The resource group of the Private Link zones the endpoints' names go in (`privatelink.blob.core.windows.net` and the others): `/subscriptions/<id>/resourceGroups/<group>`. Default: platform's, in the connectivity subscription |
 | `private_networking.public_network_access` | no | false: the state accounts and platform's services take nothing but their private endpoints. Default true. Needs `private_endpoints`, applied first, and self-hosted runners in `github.runner_labels` |
 | `launchpad` | no | `resource_group`, `storage_account` and `location` of what setup steps 4 and 5 made. Default `rg-<prefix>-launchpad`, `st<prefix>launchpadprod`, `primary_region`. `landingzone_identities_resource_group` and `landingzone_state_resource_group`: where vending makes the landing zones' identities and state accounts, default `rg-landingzone-identities-<prefix>-prod` and `rg-landingzone-state-<prefix>-prod` |
@@ -90,15 +90,32 @@ private_networking:
   public_network_access: false
 ```
 
-- **The subnet** holds the private endpoints: one address for each. The runners must reach it on port 443: from the
-  same network, or through the hub's firewall with a rule that allows it. It must be in a subscription below the top
-  management group, where launchpad and platform have their rights.
+- **The subnet** holds the private endpoints: one address for each, and one endpoint for each resource. The runners
+  must reach it on port 443, through the hub's firewall with a rule that allows it. It must be in a subscription below
+  the top management group, where launchpad and platform have their rights.
+- **Where the subnet goes:** in a network that is peered with the hub only, such as the management network
+  (`network.regions`, with a subnet of its own from `platform_network_subnets`), so that the landing zones reach the
+  endpoints through the firewall. Not in the hub: a landing zone reaches the hub's own subnets straight over its
+  peering, past the firewall.
+- **One subnet, or one by region:** given one subnet, every endpoint goes in it, whatever its resource's region. Given
+  a subnet by region, each endpoint goes in its resource's region's subnet, never another region's, and the plan stops
+  while a region with such a resource has none, or a region's subnet is in another region. The state accounts,
+  launchpad's and the landing zones', are in `primary_region` (launchpad's in `launchpad.location` when that is set);
+  platform's services are in theirs.
+
+  ```yaml
+  private_networking:
+    private_endpoints: true
+    private_endpoint_subnet_id:
+      swedencentral: /subscriptions/<id>/resourceGroups/rg-management-network-<suffix>/providers/Microsoft.Network/virtualNetworks/vnet-management-<suffix>/subnets/snet-private-endpoints-management-<suffix>
+      norwayeast: /subscriptions/<id>/resourceGroups/...
+  ```
 - **The names** go in platform's Private Link zones, such as `privatelink.blob.core.windows.net`, which are linked to
   the hubs; or in those of another resource group, `private_dns_zones_resource_group_id`. The runners must resolve
   through the hub: their network's DNS server is the hub's DNS resolver (platform's `dns_resolver`), or the zones are
   linked to their network.
-- **Vending's rights:** launchpad gives `vending-apply` a custom role, `<prefix> state private endpoints`, on the subnet
-  and on the blob zone: to put endpoints in the one and their names in the other. Vending's plan stops until it has it.
+- **Vending's rights:** launchpad gives `vending-apply` a custom role, `<prefix> state private endpoints`, on the
+  landing zones' subnet (by region, `primary_region`'s) and on the blob zone: to put endpoints in the one and their names in the other. Vending's plan stops until it has it.
 
 **Turning it on, in this order:**
 1. Self-hosted runners that reach the subnet and resolve through the hub, available to this repo and to the landing

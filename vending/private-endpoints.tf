@@ -2,20 +2,32 @@
 # networking"), as launchpad's (launchpad/private-endpoints.tf):
 # - private_endpoints: each landing zone's state account gets a private endpoint in private_endpoint_subnet_id, its
 #   name in the Private Link zone privatelink.blob.core.windows.net. Launchpad gives vending-apply the right to, on
-#   that subnet and zone only: a plan stops while it hasn't yet.
+#   that subnet and zone only: a plan stops while it hasn't yet. The accounts are in primary_region: with a subnet by
+#   region, theirs is primary_region's.
 # - public_network_access false: the accounts take nothing but their private endpoints. The landing zone repos'
 #   workflows then run on self-hosted runners that reach the subnet (RUNS_ON, github.runner_labels).
 
 locals {
-  private_networking         = try(coalesce(local.customer.private_networking, {}), {})
-  private_endpoints          = try(tobool(local.private_networking.private_endpoints), false)
-  public_network_access      = try(tobool(local.private_networking.public_network_access), true)
-  private_endpoint_subnet_id = try(tostring(local.private_networking.private_endpoint_subnet_id), "")
+  private_networking    = try(merge({}, local.customer.private_networking), {})
+  private_endpoints     = try(tobool(local.private_networking.private_endpoints), false)
+  public_network_access = try(tobool(local.private_networking.public_network_access), true)
+  # private_endpoint_subnet_id: one subnet's ID for every region, or a subnet's ID by region.
+  private_endpoint_subnet_setting    = try(local.private_networking.private_endpoint_subnet_id, null)
+  private_endpoint_subnets_by_region = local.private_endpoint_subnet_setting != null && can(keys(local.private_endpoint_subnet_setting))
+  private_endpoint_subnet_id = local.private_endpoint_subnets_by_region ? try(tostring(local.private_endpoint_subnet_setting[local.location]), "") : (
+    local.private_endpoint_subnet_setting == null ? "" : try(tostring(local.private_endpoint_subnet_setting), "")
+  )
   private_endpoint_subnet_ok = can(regex("(?i)^/subscriptions/[0-9a-f-]{36}/resourceGroups/[^/]+/providers/Microsoft\\.Network/virtualNetworks/[^/]+/subnets/[^/]+$", local.private_endpoint_subnet_id))
   # Where the subnet isn't given (and nothing uses them: count 0), IDs of the right form all the same, as the
   # provider checks the form.
   unused_id                   = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/unused/providers/Microsoft.Network/virtualNetworks/unused/subnets/unused"
   private_endpoint_network_id = join("/", slice(split("/", local.private_endpoint_subnet_ok ? local.private_endpoint_subnet_id : local.unused_id), 0, 9))
+
+  private_endpoint_subnet_message = local.private_endpoint_subnets_by_region ? (
+    "customer.yaml: private_networking.private_endpoint_subnet_id has no subnet's resource ID for ${local.location}, where the landing zones' state accounts are: /subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Network/virtualNetworks/<network>/subnets/<subnet>."
+  ) : "customer.yaml: private_networking.private_endpoints needs private_networking.private_endpoint_subnet_id: a subnet's resource ID, /subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Network/virtualNetworks/<network>/subnets/<subnet>, for every region, or one by region: { <region>: <subnet's ID>, ... }."
+  # By region: a subnet whose network is in another region.
+  private_endpoints_misplaced = local.private_endpoint_subnets_by_region && lower(replace(try(data.azapi_resource.private_endpoint_network[0].location, local.location), " ", "")) != lower(local.location)
 
   runner_labels  = try(local.customer.github.runner_labels, ["ubuntu-latest"])
   hosted_runners = alltrue([for label in local.runner_labels : can(regex("^(ubuntu|windows|macos)-(latest|[0-9.]+)(-arm|-arm64|-large|-xlarge)?$", label))])
@@ -111,7 +123,11 @@ resource "terraform_data" "private_networking" {
     }
     precondition {
       condition     = !local.private_endpoints || local.private_endpoint_subnet_ok
-      error_message = "customer.yaml: private_networking.private_endpoints needs private_networking.private_endpoint_subnet_id, a subnet's resource ID: /subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Network/virtualNetworks/<network>/subnets/<subnet>."
+      error_message = local.private_endpoint_subnet_message
+    }
+    precondition {
+      condition     = !local.private_endpoints || !local.private_endpoints_misplaced
+      error_message = "customer.yaml: private_networking.private_endpoint_subnet_id.${local.location}, ${local.private_endpoint_subnet_id}, is a subnet in ${try(data.azapi_resource.private_endpoint_network[0].location, "another region")}: the landing zones' state accounts are in ${local.location}."
     }
     precondition {
       condition     = !local.private_endpoints || !local.private_endpoint_subnet_ok || try(data.azapi_resource.private_endpoint_subnet[0].exists, false)

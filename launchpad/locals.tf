@@ -33,10 +33,16 @@ locals {
 
   # Private networking (customer.yaml private_networking, private-endpoints.tf): a private endpoint for each state
   # account, then no public access. Read with defaults; the checks in private-endpoints.tf refuse what isn't valid.
-  private_networking         = try(coalesce(local.customer.private_networking, {}), {})
-  private_endpoints          = try(tobool(local.private_networking.private_endpoints), false)
-  public_network_access      = try(tobool(local.private_networking.public_network_access), true)
-  private_endpoint_subnet_id = try(tostring(local.private_networking.private_endpoint_subnet_id), "")
+  private_networking    = try(merge({}, local.customer.private_networking), {})
+  private_endpoints     = try(tobool(local.private_networking.private_endpoints), false)
+  public_network_access = try(tobool(local.private_networking.public_network_access), true)
+  # private_endpoint_subnet_id: one subnet's ID for every region, or a subnet's ID by region.
+  private_endpoint_subnet_setting    = try(local.private_networking.private_endpoint_subnet_id, null)
+  private_endpoint_subnets_by_region = local.private_endpoint_subnet_setting != null && can(keys(local.private_endpoint_subnet_setting))
+  private_endpoint_subnet_map = local.private_endpoint_subnets_by_region ? {
+    for region in keys(local.private_endpoint_subnet_setting) : region => try(tostring(local.private_endpoint_subnet_setting[region]), "")
+  } : {}
+  private_endpoint_subnet_all = local.private_endpoint_subnets_by_region || local.private_endpoint_subnet_setting == null ? "" : try(tostring(local.private_endpoint_subnet_setting), "")
   # The sync keeps templates/ (the landing zone template) up to date, unless the customer has made it its own.
   sync_templates = try(local.customer.fortytwo.sync_templates, true)
 

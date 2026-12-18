@@ -41,6 +41,7 @@ github:
 # private_networking:
 #   private_endpoints: true        # each gets a private endpoint in the subnet below
 #   private_endpoint_subnet_id: /subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Network/virtualNetworks/<network>/subnets/<subnet>
+#   # or a subnet by region, each endpoint in its resource's region's: { swedencentral: <subnet's ID>, norwayeast: <subnet's ID> }
 #   # private_dns_zones_resource_group_id: /subscriptions/<id>/resourceGroups/<group>   # default: platform's zones
 #   public_network_access: false   # they take nothing but their private endpoints. Default true
 
