@@ -104,10 +104,15 @@ variable "platform_network_subnets" {
   type        = map(map(string))
   default     = {}
   description = <<-EOT
-    The subnets of the management and identity networks (networks.tf), by network: "<region>/management" or
-    "<region>/identity", then subnet name => address prefix, each inside the network's range from customer.yaml's
-    network.regions. Defaults to one subnet, the whole range. For example:
-      "swedencentral/identity" = { domain_controllers = "10.42.5.0/27", servers = "10.42.5.32/27" }
+    The subnets of the platform's networks (networks.tf), by network: "<region>/connectivity" (the hub),
+    "<region>/management" or "<region>/identity", then subnet name => address prefix, each inside the network's range
+    from customer.yaml's network.regions. Each subnet gets its own NSG. For example:
+      "swedencentral/identity"     = { domain_controllers = "10.42.5.0/27", servers = "10.42.5.32/27" }
+      "swedencentral/connectivity" = { appliances = "10.42.2.0/26" }
+    - management and identity: defaults to one subnet, the whole range.
+    - connectivity: added to the hub's own subnets. Not in the places the hub's layout keeps (connectivity.tf), for
+      the firewall, gateway, Bastion and resolver, turned on or not. Defaults to none. Landing zones reach them
+      straight over their peering, past the firewall: private endpoints belong in management or identity.
     A subnet changed or taken away after it holds anything is replaced, with what is in it.
   EOT
   nullable    = false

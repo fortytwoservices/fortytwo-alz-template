@@ -321,7 +321,9 @@ directly with the providers, mostly `azapi_resource`.
 DNS zones, naming and regions modules. `az-tf-mlz-management` calls `az-tf-mlz-user-assigned-identity`.
 
 The management and identity networks (`networks.tf`) are made with azapi directly, like the private DNS zones: a
-network in each region whose range `customer.yaml`'s `network.regions` gives, peered with its hub both ways.
+network in each region whose range `customer.yaml`'s `network.regions` gives, peered with its hub both ways. So are
+the subnets `platform_network_subnets` adds to a hub, as child resources of the hub module's network: the module leaves
+the network's subnets out of the network itself, so a change to the network keeps them.
 
 Names are written out in each resource, with the suffixes in `naming.tf` (section 3): no naming module and no
 `azurecaf` provider. Platform and vending share a repo: vending finds platform's resources by name with data sources,
