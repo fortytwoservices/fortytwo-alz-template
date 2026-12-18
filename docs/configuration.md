@@ -65,6 +65,20 @@ network:
 - **The checks:** a plan stops when a range isn't one, is outside `network.address_space`, overlaps another of the platform's networks or another region's range, when a hub is smaller than a /24, or when a network is set in a region without a hub.
 - **The hub's subnets** have a fixed place in its range, so that turning on a part later moves nothing else. A /23 or larger keeps the layout hubs have always had (the firewall's subnets and `GatewaySubnet` first, then Bastion and the DNS resolver in the second /24). A /24 is packed: the firewall's two /26s and `GatewaySubnet` as before, then the resolver's two /28s and Bastion's /26.
 - **The management and identity networks** are made like a landing zone's: in their own subscription and resource group (`rg-<role>-network-<suffix>`), with the hub's DNS servers, peered with the hub both ways, each subnet with its own NSG, and everything (`0.0.0.0/0`) routed to the hub's firewall. By default they have one subnet, the whole range; `platform_network_subnets` in `platform.tfvars` splits them. The platform's firewall rules (`firewall_rules`) apply to them too.
+- **Subnets of your own in a hub:** `platform_network_subnets` in `platform.tfvars`, under `"<region>/connectivity"`, adds subnets beside the hub's own, named `snet-<name>-hub-<suffix>`. Each gets its own NSG and, with a firewall, the hub's route table `rt-hub-<suffix>`: everything (`0.0.0.0/0`) to the firewall. They can't use the places the layout keeps, whether or not that part is turned on, so turning on Bastion, a gateway or the resolver later never meets a subnet of yours. What is free, with the hub at `10.42.0.0/22`:
+
+  | Hub | Free for your subnets |
+  |---|---|
+  | /22 | `10.42.0.160/27`, `10.42.0.192/26`, `10.42.1.96/27`, `10.42.1.128/25`, and the whole second /23, `10.42.2.0/23` |
+  | /23 | the same, but for the second /23 |
+  | /24 | nothing: the packed layout takes it all |
+
+  ```hcl
+  platform_network_subnets = {
+    "swedencentral/connectivity" = { private_endpoints = "10.42.2.0/26" }
+    "swedencentral/identity"     = { domain_controllers = "10.42.5.0/27", servers = "10.42.5.32/27" }
+  }
+  ```
 - **Decide the ranges before the first platform apply.** Changing a range later replaces the network, and what is in it.
 - **Networks that exist already** can be taken over at their own ranges, with import blocks for the network and its subnets: their subnets must then match the layout above.
 

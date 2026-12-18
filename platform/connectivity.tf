@@ -188,6 +188,16 @@ locals {
       for network in values(local.platform_networks) : network.range if network.region == region && local.network_ok
     ]
   }
+  # The hub's range, when connectivity puts it outside the region's: its subnets of the customer's (networks.tf) are a
+  # source for the platform's firewall rules too.
+  hub_ranges_outside = {
+    for region in keys(var.hubs) : region => [
+      for range in compact([local.network_ok ? local.hub_ranges[region] : ""]) : range if !try(
+        local.ranges[range].first >= local.ranges[local.region_ranges[region]].first &&
+        local.ranges[range].first + local.ranges[range].size <= local.ranges[local.region_ranges[region]].first + local.ranges[local.region_ranges[region]].size,
+      false)
+    ]
+  }
   region_platform_ranges_outside = {
     for region, list in local.region_platform_ranges : region => [
       for range in list : range if !try(
@@ -196,9 +206,10 @@ locals {
       false)
     ]
   }
-  # The source of a platform firewall rule without from: the region's range, and its management and identity networks.
+  # The source of a platform firewall rule without from: the region's range, and its hub, management and identity
+  # networks outside it.
   firewall_sources = {
-    for region in keys(var.hubs) : region => local.network_ok ? concat([local.region_ranges[region]], local.region_platform_ranges_outside[region]) : ["10.255.252.0/22"]
+    for region in keys(var.hubs) : region => local.network_ok ? concat([local.region_ranges[region]], local.hub_ranges_outside[region], local.region_platform_ranges_outside[region]) : ["10.255.252.0/22"]
   }
 
   # Each hub as the module takes it.

@@ -5,6 +5,10 @@
 # - one route table for its subnets: everything (0.0.0.0/0) to the hub's firewall, with gateway route propagation off;
 # - peering with its region's hub, both ways.
 # The subnets: by default one, the whole range; or those platform.tfvars gives (platform_network_subnets).
+#
+# The hubs' own subnets (connectivity.tf) are the hub module's. platform_network_subnets may add others to a hub
+# ("<region>/connectivity"), anywhere in its range but the places its layout keeps for the firewall, gateway, Bastion
+# and resolver, turned on or not. Each has its own NSG, and with a firewall, the hub's route table: everything to it.
 
 locals {
   platform_network_details = {
@@ -26,6 +30,30 @@ locals {
     }) if local.network_ok
   }
 
+  # The networks platform_network_subnets may split, by its key: the management and identity networks, and the hubs.
+  platform_subnet_networks = merge(
+    { for key, network in local.platform_networks : key => network.range },
+    { for region in keys(var.hubs) : "${region}/connectivity" => local.hub_ranges[region] if local.hub_ranges[region] != null },
+  )
+
+  # The places each hub's layout keeps (connectivity.tf), as numbers, by what they are kept for.
+  hub_reserved_names = {
+    firewall            = "AzureFirewallSubnet"
+    firewall_management = "AzureFirewallManagementSubnet"
+    gateway             = "GatewaySubnet"
+    bastion             = "AzureBastionSubnet"
+    dns_inbound         = "the DNS resolver's inbound subnet"
+    dns_outbound        = "the DNS resolver's outbound subnet"
+  }
+  hub_reserved_ranges = {
+    for region, subnets in local.hub_subnets : region => {
+      for part, cidr in subnets : local.hub_reserved_names[part] => {
+        first = sum([for i, octet in split(".", cidrhost(cidr, 0)) : tonumber(octet) * pow(256, 3 - i)])
+        size  = pow(2, 32 - tonumber(split("/", cidr)[1]))
+      }
+    }
+  }
+
   # The subnets platform.tfvars gives, as numbers: first address and size.
   platform_subnet_ranges = {
     for cidr in toset(flatten([for subnets in values(var.platform_network_subnets) : values(subnets)])) : cidr => {
@@ -36,25 +64,55 @@ locals {
     if can(regex("^[0-9]{1,3}(\\.[0-9]{1,3}){3}/[0-9]{1,2}$", cidr)) && try(cidrhost(cidr, 0) == split("/", cidr)[0], false)
   }
   platform_network_subnet_problems = compact(flatten([
-    [for key in keys(var.platform_network_subnets) : contains(keys(local.platform_networks), key) ? "" :
-    "platform.tfvars: platform_network_subnets has ${key}, but customer.yaml's network.regions gives it no range"],
-    [for key, subnets in var.platform_network_subnets : !contains(keys(local.platform_networks), key) ? [] : [
+    [for key in keys(var.platform_network_subnets) : contains(keys(local.platform_subnet_networks), key) ? "" : (
+      endswith(key, "/connectivity")
+      ? "platform.tfvars: platform_network_subnets has ${key}, but hubs has no hub in ${split("/", key)[0]}"
+      : "platform.tfvars: platform_network_subnets has ${key}, but customer.yaml's network.regions gives it no range"
+    )],
+    [for key, subnets in var.platform_network_subnets : !contains(keys(local.platform_subnet_networks), key) ? [] : [
       for name, prefix in subnets : (
         !contains(keys(local.platform_subnet_ranges), prefix) ? "platform.tfvars: platform_network_subnets[\"${key}\"].${name} ${prefix} is not an address range" :
         local.platform_subnet_ranges[prefix].bits > 29 ? "platform.tfvars: platform_network_subnets[\"${key}\"].${name} ${prefix} is smaller than a /29, the least a subnet takes" :
         !try(
-          local.platform_subnet_ranges[prefix].first >= local.ranges[local.platform_networks[key].range].first &&
-          local.platform_subnet_ranges[prefix].first + local.platform_subnet_ranges[prefix].size <= local.ranges[local.platform_networks[key].range].first + local.ranges[local.platform_networks[key].range].size,
-        false) ? "platform.tfvars: platform_network_subnets[\"${key}\"].${name} ${prefix} is outside the network's range, ${local.platform_networks[key].range}" :
+          local.platform_subnet_ranges[prefix].first >= local.ranges[local.platform_subnet_networks[key]].first &&
+          local.platform_subnet_ranges[prefix].first + local.platform_subnet_ranges[prefix].size <= local.ranges[local.platform_subnet_networks[key]].first + local.ranges[local.platform_subnet_networks[key]].size,
+        false) ? "platform.tfvars: platform_network_subnets[\"${key}\"].${name} ${prefix} is outside the network's range, ${local.platform_subnet_networks[key]}" :
         join(", ", [
           for other, other_prefix in subnets : other if other != name && contains(keys(local.platform_subnet_ranges), other_prefix) && (
             local.platform_subnet_ranges[prefix].first < local.platform_subnet_ranges[other_prefix].first + local.platform_subnet_ranges[other_prefix].size &&
             local.platform_subnet_ranges[other_prefix].first < local.platform_subnet_ranges[prefix].first + local.platform_subnet_ranges[prefix].size
           )
-        ]) != "" ? "platform.tfvars: platform_network_subnets[\"${key}\"].${name} ${prefix} overlaps another subnet" : ""
+        ]) != "" ? "platform.tfvars: platform_network_subnets[\"${key}\"].${name} ${prefix} overlaps another subnet" :
+        # In a hub: none of the places its layout keeps. While the address plan has problems, the layout isn't known.
+        !endswith(key, "/connectivity") || !local.network_ok ? "" :
+        join(", ", [
+          for part, range in local.hub_reserved_ranges[split("/", key)[0]] : part if(
+            local.platform_subnet_ranges[prefix].first < range.first + range.size &&
+            range.first < local.platform_subnet_ranges[prefix].first + local.platform_subnet_ranges[prefix].size
+          )
+          ]) != "" ? "platform.tfvars: platform_network_subnets[\"${key}\"].${name} ${prefix} overlaps where the hub keeps room for ${join(", ", [
+            for part, range in local.hub_reserved_ranges[split("/", key)[0]] : part if(
+              local.platform_subnet_ranges[prefix].first < range.first + range.size &&
+              range.first < local.platform_subnet_ranges[prefix].first + local.platform_subnet_ranges[prefix].size
+            )
+        ])}, turned on or not (docs/configuration.md, \"The platform's networks\")" : ""
       )
     ]],
   ]))
+
+  # The subnets platform.tfvars adds to the hubs, by "<region>/connectivity/<name>".
+  hub_subnet_details = {
+    for item in flatten([
+      for key, subnets in var.platform_network_subnets : [
+        for name, prefix in subnets : { key = "${key}/${name}", region = split("/", key)[0], name = name, prefix = prefix }
+      ] if endswith(key, "/connectivity") && contains(keys(var.hubs), split("/", key)[0])
+      ]) : item.key => merge(item, {
+      subnet            = item.name == "default" ? "snet-hub-${local.name_suffix[item.region]}" : "snet-${replace(item.name, "_", "-")}-hub-${local.name_suffix[item.region]}"
+      nsg               = item.name == "default" ? "nsg-hub-${local.name_suffix[item.region]}" : "nsg-${replace(item.name, "_", "-")}-hub-${local.name_suffix[item.region]}"
+      resource_group_id = "/subscriptions/${local.subscriptions.connectivity}/resourceGroups/rg-connectivity-${local.name_suffix[item.region]}"
+      hub               = module.connectivity.connectivity.regions[item.region]
+    }) if local.network_ok
+  }
 }
 
 resource "terraform_data" "platform_network_subnets" {
@@ -214,4 +272,74 @@ resource "azapi_resource" "platform_network_ranges" {
   response_export_values = []
 
   depends_on = [module.connectivity]
+}
+
+resource "azapi_resource" "hub_subnet_nsg" {
+  for_each = local.hub_subnet_details
+
+  type      = "Microsoft.Network/networkSecurityGroups@2024-05-01"
+  name      = each.value.nsg
+  parent_id = each.value.resource_group_id
+  location  = each.value.region
+  tags      = local.tags
+  body      = { properties = {} }
+
+  response_export_values = []
+
+  depends_on = [terraform_data.platform_network_subnets, module.connectivity]
+}
+
+# One for each hub with a firewall and subnets of the customer's: everything to the firewall, as from a landing zone.
+resource "azapi_resource" "hub_subnet_route_table" {
+  for_each = toset([for subnet in values(local.hub_subnet_details) : subnet.region if var.hubs[subnet.region].firewall != null])
+
+  type      = "Microsoft.Network/routeTables@2024-05-01"
+  name      = "rt-hub-${local.name_suffix[each.key]}"
+  parent_id = "/subscriptions/${local.subscriptions.connectivity}/resourceGroups/rg-connectivity-${local.name_suffix[each.key]}"
+  location  = each.key
+  tags      = local.tags
+  body = {
+    properties = {
+      disableBgpRoutePropagation = true
+      routes = [{
+        name = "default"
+        properties = {
+          addressPrefix    = "0.0.0.0/0"
+          nextHopType      = "VirtualAppliance"
+          nextHopIpAddress = module.connectivity.connectivity.regions[each.key].firewall_private_ip
+        }
+      }]
+    }
+  }
+
+  response_export_values = []
+
+  depends_on = [terraform_data.platform_network_subnets, module.connectivity]
+}
+
+# A subnet of its own in the hub's network, beside the module's: the module leaves the network's subnets out of the
+# network itself, so a change to the network keeps them.
+resource "azapi_resource" "hub_subnet" {
+  for_each = local.hub_subnet_details
+
+  type      = "Microsoft.Network/virtualNetworks/subnets@2024-05-01"
+  name      = each.value.subnet
+  parent_id = each.value.hub.hub_virtual_network_id
+  body = {
+    properties = merge(
+      {
+        addressPrefix        = each.value.prefix
+        networkSecurityGroup = { id = azapi_resource.hub_subnet_nsg[each.key].id }
+      },
+      var.hubs[each.value.region].firewall == null ? {} : {
+        routeTable = { id = azapi_resource.hub_subnet_route_table[each.value.region].id }
+      },
+    )
+  }
+  # Azure takes one change to a network's subnets and peerings at a time.
+  retry = { error_message_regex = ["AnotherOperationInProgress", "ReferencedResourceNotProvisioned"] }
+
+  response_export_values = []
+
+  depends_on = [terraform_data.platform_network_subnets, module.connectivity]
 }

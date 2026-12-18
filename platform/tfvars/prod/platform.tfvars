@@ -58,8 +58,10 @@ firewall_rules = {
   }
 }
 
-# The management and identity networks' subnets (networks.tf), when customer.yaml's network.regions gives them a
-# range. Left out: one subnet, the whole range.
+# Subnets of the platform's networks (networks.tf). Management and identity, when customer.yaml's network.regions
+# gives them a range: left out, one subnet, the whole range. A hub (connectivity): subnets beside its own, outside the
+# places its layout keeps (docs/configuration.md, "The platform's networks"); left out, none.
 # platform_network_subnets = {
-#   "swedencentral/identity" = { domain_controllers = "10.42.2.0/27", servers = "10.42.2.32/27" }
+#   "swedencentral/connectivity" = { private_endpoints = "10.42.2.0/26" }
+#   "swedencentral/identity"     = { domain_controllers = "10.42.5.0/27", servers = "10.42.5.32/27" }
 # }
