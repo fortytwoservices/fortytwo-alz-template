@@ -72,7 +72,7 @@ Each root has one caller workflow (`launchpad.yml`, `platform.yml`, `vending.yml
 `_tf-*` workflows.
 
 **Platform's settings are environment settings,** in `platform/tfvars/prod/` (`platform.yml` loads every file
-there): allowed regions, the security contact, the workspace, the hubs, the firewall and its SKU,
+there): allowed regions, the security contact, the workspace, the hubs, the firewall and its SKU, Bastion,
 the gateways, DNS. Platform has only prod, and `prod` is part of its names. Another environment later is another
 folder, plus its GitHub environments. `config/customer.yaml` keeps what all roots share.
 

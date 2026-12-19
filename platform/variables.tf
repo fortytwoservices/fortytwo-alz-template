@@ -44,6 +44,18 @@ variable "hubs" {
       threat_intelligence_mode = optional(string, "Alert")
     }))
     dns_resolver = optional(bool, false)
+    bastion = optional(object({
+      sku                    = optional(string, "Standard")
+      zones                  = optional(list(string))
+      scale_units            = optional(number, 2)
+      copy_paste_enabled     = optional(bool, true)
+      file_copy_enabled      = optional(bool, false)
+      ip_connect_enabled     = optional(bool, false)
+      kerberos_enabled       = optional(bool, false)
+      shareable_link_enabled = optional(bool, false)
+      tunneling_enabled      = optional(bool, false)
+      reader_group_ids       = optional(list(string), [])
+    }))
   }))
   description = <<-EOT
     The hub networks, by region. One must be in customer.yaml's primary_region. Their addresses come from
@@ -53,8 +65,26 @@ variable "hubs" {
       DNS proxy. `threat_intelligence_mode` is Alert (default), Deny or Off; Basic is alert only.
     - `dns_resolver`: a DNS private resolver, which resolves the Private Link zones and the customer's own zones for
       the spokes and for on-premises. Defaults to false.
+    - `bastion`: Azure Bastion, for RDP and SSH to machines in the hub and its landing zones without public addresses
+      on them. Defaults to none. It takes the hub's AzureBastionSubnet (connectivity.tf) and a public address of its
+      own, and sends its logs to the central workspace. `sku` is Basic, Standard (default) or Premium; it changes in
+      place upward only. `zones` (for example ["1", "2", "3"], where the region offers them) can't change once it
+      exists. `scale_units`: its instances, 2 (default) to 50; more than 2 needs Standard or Premium. Features, each
+      false by default: `kerberos_enabled` (Kerberos sign-in to domain-joined machines), and with Standard or Premium
+      `file_copy_enabled`, `ip_connect_enabled` (connections by private address, not only to Azure VMs),
+      `shareable_link_enabled` and `tunneling_enabled` (the native client: az network bastion ssh, rdp and tunnel).
+      `copy_paste_enabled` is true by default; only Standard and Premium can turn it off. `reader_group_ids`: Entra ID
+      groups, by object ID, that get Reader on the bastion host, which connecting needs besides Reader on the machine
+      (and on its network interface). Defaults to none.
   EOT
   nullable    = false
+
+  validation {
+    condition = alltrue(flatten([for hub in var.hubs : [for group in try(hub.bastion.reader_group_ids, []) :
+      can(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", group))
+    ]]))
+    error_message = "hubs: bastion.reader_group_ids are Entra ID groups' object IDs."
+  }
 }
 
 variable "private_dns" {
