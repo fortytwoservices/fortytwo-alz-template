@@ -27,7 +27,7 @@ github:
   repository: fortytwo-alz-template   # this repo: its workflows sign in to Azure
   plan: enterprise                # enterprise, or team (no reviewers on environments in private repos)
   reviewers:                      # who approves each apply (enterprise): at least one team or user, with access to this repo
-    teams: []
+    teams: []                     # slugs, not names: lowercase, a hyphen for each space ("Platform Team" is platform-team)
     users: []
   require_approval: true          # someone other than its author approves a pull request to main
   admins_bypass: false            # repository admins may merge without that approval

@@ -380,9 +380,13 @@ reviewer_teams=""
 reviewer_users=""
 if [[ $gh_plan == enterprise ]]; then
   echo "   Who approves each apply: teams (slugs) and users (logins), comma-separated, - for none. At least one."
+  echo "   A team is named by its slug, which has no spaces: lowercase, with a hyphen for each space in the team's"
+  echo "   name (\"Platform Team\" is platform-team). Separate them with a comma only: team-a,team-b."
   default_users=$(yaml_value github.reviewers.users | tr -d '[] ')
-  ask reviewer_teams "Reviewer teams" "$(yaml_value github.reviewers.teams | tr -d '[] ')" '^[A-Za-z0-9_,.-]*$'
-  ask reviewer_users "Reviewer users" "${default_users:-$gh_user}" '^[A-Za-z0-9_,-]*$'
+  ask reviewer_teams "Reviewer teams" "$(yaml_value github.reviewers.teams | tr -d '[] ')" '^[A-Za-z0-9_,.-]*$' \
+    'Not valid: a team slug has no spaces. Write "Platform Team" as platform-team, and separate teams with a comma only.'
+  ask reviewer_users "Reviewer users" "${default_users:-$gh_user}" '^[A-Za-z0-9_,-]*$' \
+    'Not valid: logins have no spaces. Separate them with a comma only, such as alice,bob.'
   [[ -n $reviewer_teams || -n $reviewer_users ]] || die "On GitHub Enterprise every apply needs a reviewer."
 fi
 # The default: customer.yaml's github.require_approval, or its older number, github.required_approvals (0 is false).
@@ -849,7 +853,7 @@ list() { # "a,b" -> [a, b]
 reviewers_yaml=""
 if [[ $gh_plan == enterprise ]]; then
   reviewers_yaml="  reviewers:                      # who approves each apply: teams (slugs) and users (logins)
-    teams: $(list "$reviewer_teams")
+    teams: $(printf '%-22s ' "$(list "$reviewer_teams")")# slugs, not names: lowercase, a hyphen for each space (\"Platform Team\" is platform-team)
     users: $(list "$reviewer_users")
 "
 fi
