@@ -72,14 +72,32 @@ zone's `all-environments.yml` passes them to each `<env>.yml` too.
 - `LAUNCHPAD_READY`: set by launchpad once it has set up platform and vending. Until then their workflows skip.
 - `RUNS_ON`: the runner labels, as JSON, from `github.runner_labels` in `customer.yaml`, set by launchpad. Every
   workflow runs on a runner that has all of them; while it isn't set, on GitHub's hosted runners (`ubuntu-latest`).
-  It is a repository variable because `runs-on` can't read an environment's variables. Vending will set it on the
-  landing zone repos too. If the organization doesn't allow GitHub's hosted runners, set it by hand before
+  It is a repository variable because `runs-on` can't read an environment's variables. Vending sets it on each
+  landing zone repo too. If the organization doesn't allow GitHub's hosted runners, set it by hand before
   launchpad's first run.
 - `GH_APP_CLIENT_ID` (variable) and `GH_APP_PRIVATE_KEY` (secret): the deploy App, for launchpad and vending.
 - `FORTYTWO_SYNC_APP_CLIENT_ID` and `FORTYTWO_SYNC_APP_PRIVATE_KEY`: the customer's sync App.
 - `FORTYTWO_SYNC_DELAY_DAYS` and `FORTYTWO_SOURCE_REPOSITORY`: optional.
 - `FORTYTWO_SYNC_TEMPLATES`: `false` when the customer keeps its own landing zone template, from
   `fortytwo.sync_templates` in `customer.yaml`, set by launchpad. Default true.
+
+## Self-hosted runners
+
+`github.runner_labels` in `customer.yaml` moves every workflow, here and in the landing zone repos, onto the runners
+with those labels: `RUNS_ON`, above. The runners are the customer's; Fortytwo's code doesn't make them. They need:
+- **Linux (x64 or arm64)** with bash, git, curl, jq, gpg, unzip and the Azure CLI. GitHub's hosted images have them all.
+  Terraform comes with each run (`hashicorp/setup-terraform`).
+- **Access to the repos:** an organization runner group that allows this repo and the landing zone repos, which vending
+  makes later: a group for all private repositories, or one that adds each new repo.
+- **Outbound HTTPS** to GitHub (`github.com`, `api.github.com`, `codeload.github.com`, `*.githubusercontent.com`,
+  `*.actions.githubusercontent.com`, and `*.blob.core.windows.net` for the plans, which are artifacts), to Terraform
+  (`releases.hashicorp.com`, `registry.terraform.io`) and to Azure (`login.microsoftonline.com`, `management.azure.com`,
+  `graph.microsoft.com`). From a spoke, that is through the hub's firewall: `internet_access` covers it, or rules of
+  its own.
+- **With private networking** ([configuration.md](configuration.md#private-networking)): port 443 to the
+  private endpoints' subnet, and DNS through the hub, so that `<account>.blob.core.windows.net` resolves to its private
+  address. Platform's Private Link zones fall back to the internet for names they don't hold, so GitHub's artifact
+  storage still resolves.
 
 ## Configuration files
 

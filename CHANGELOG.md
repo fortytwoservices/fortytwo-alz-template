@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.25.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.24.0...v0.25.0) (2026-12-18)
+
+
+### Features
+
+* **platform:** subnets of the customer's own in the hubs ([801a13b](https://github.com/fortytwoservices/fortytwo-alz-template/commit/801a13bee6f416cb11df0c1dd5b076ddf09f0646))
+* **platform:** subnets of the customer's own in the hubs ([dafbf1b](https://github.com/fortytwoservices/fortytwo-alz-template/commit/dafbf1be1e20e79e29d9481b496dd3a19465e66a))
+* private endpoint subnets by region ([a70392e](https://github.com/fortytwoservices/fortytwo-alz-template/commit/a70392e031f207b7bf196c1c9b2234f5c591171a))
+* private endpoints in the management network's private_endpoints subnet ([2b03316](https://github.com/fortytwoservices/fortytwo-alz-template/commit/2b03316e5294d0730fbd3bcac3ef183b2e6efc09))
+* private endpoints in the management network's private_endpoints subnet ([a4e0c7d](https://github.com/fortytwoservices/fortytwo-alz-template/commit/a4e0c7d653e32f719e348429ab4c98c78e039100))
+
+## [0.24.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.23.0...v0.24.0) (2026-12-17)
+
+
+### Features
+
+* **platform:** configurable hub, management and identity ranges ([b111058](https://github.com/fortytwoservices/fortytwo-alz-template/commit/b1110585f1a8a6fc07e14da511cd5ef4e3c6ed2c))
+* **platform:** configurable hub, management and identity ranges ([6b1eac9](https://github.com/fortytwoservices/fortytwo-alz-template/commit/6b1eac96aab929ce0e6eb85b51a39f960f37b00b))
+
+## [0.23.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.22.0...v0.23.0) (2026-12-17)
+
+
+### Features
+
+* private networking for the state accounts and platform's services, for self-hosted runners ([b905d22](https://github.com/fortytwoservices/fortytwo-alz-template/commit/b905d224f434a7626b81744a9f97302f337d781f))
+* private state accounts, for self-hosted runners ([9242dc6](https://github.com/fortytwoservices/fortytwo-alz-template/commit/9242dc6d6fb0bb29e7a45c758e6a336c6ae1f9e9))
+* private_networking, for the state accounts and platform's services ([e95c70f](https://github.com/fortytwoservices/fortytwo-alz-template/commit/e95c70f6b51dc57c92d226a75ed73c5361ac7656))
+
 ## [0.22.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.21.0...v0.22.0) (2026-12-17)
 
 

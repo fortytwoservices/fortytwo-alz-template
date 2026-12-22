@@ -82,6 +82,14 @@ storage account there for each landing zone (each `landingzones/<workload>/<work
 landing zone's one state file, and gives the landing zone's identities their data roles on it. The account's name is the standard one, or a shorter one the landing zone's YAML gives when the
 standard name is too long: Azure checks the name, Terraform doesn't.
 
+**State accounts, and platform's services, can be private,** once the workflows run on self-hosted runners in the
+customer's network (`customer.yaml`: `github.runner_labels`, `private_networking`; `configuration.md`, "Private
+networking"). Each gets a private endpoint in a subnet the customer names, its name in platform's Private Link zone,
+and then no public access. Two steps, because an apply that cut off public access before the runners reached the
+endpoint would lose its own state: endpoints first, public access off once they work. Launchpad does its own account
+and gives vending the right to do each landing zone's; platform does each service it makes with a public endpoint
+(`platform/private-endpoints.tf`), none yet.
+
 ### Naming
 
 Names are written out in each resource: `<abbreviation>-<purpose>-<suffix>`, for example `rg-management-42-prod`.
@@ -304,7 +312,7 @@ directly with the providers, mostly `azapi_resource`.
 | Root | Modules | Written directly |
 |---|---|---|
 | `launchpad/` | None | Identities, state, roles and resource groups (azapi); the repo's environments, variables, secrets and ruleset (GitHub provider) |
-| `platform/` | `Azure/avm-ptn-alz/azurerm` 0.24.0: management groups and ALZ policies, from the ALZ library `platform/alz` 2026.10.0 with Fortytwo's additions in `platform/lib/`. `az-tf-mlz-management` v0.2.0: Log Analytics, the data collection rules and the identity the ALZ policies use. `az-tf-mlz-connectivity-hub` v0.1.0: each hub's VNet, firewall, gateways, bastion and DNS resolver | Private DNS zones (`dns.tf`), firewall rule collection groups (`firewall.tf`) |
+| `platform/` | `Azure/avm-ptn-alz/azurerm` 0.24.0: management groups and ALZ policies, from the ALZ library `platform/alz` 2026.10.0 with Fortytwo's additions in `platform/lib/`. `az-tf-mlz-management` v0.2.0: Log Analytics, the data collection rules and the identity the ALZ policies use. `az-tf-mlz-connectivity-hub` v0.1.0: each hub's VNet, firewall, gateways, bastion and DNS resolver | Private DNS zones (`dns.tf`), firewall rule collection groups (`firewall.tf`), the management and identity networks (`networks.tf`) |
 | `vending/` | `Azure/avm-ptn-alz-sub-vending/azure` 0.4.0: subscription placement and tags, the spoke VNet, its NSGs and route tables, and the hub peering | Identities, state accounts, role assignments, the firewall rule collection group (azapi); Entra groups (azuread); the landing zone repos (GitHub provider) |
 | Landing zone repo (`templates/landingzone/`) | None | The landing zone team's own code, with azapi, azurerm and azuread |
 
@@ -312,8 +320,10 @@ directly with the providers, mostly `azapi_resource`.
 `-nat-gateway`, `-public-ip`, `-virtual-network-gateway` and `-interfaces`, and AVM's virtual network, Private Link
 DNS zones, naming and regions modules. `az-tf-mlz-management` calls `az-tf-mlz-user-assigned-identity`.
 
-Not built yet: the management and identity networks, peered with their hub. They are planned in `platform/`
-(`networks.tf`) with AVM's `avm-res-network-virtualnetwork` and its peering submodule.
+The management and identity networks (`networks.tf`) are made with azapi directly, like the private DNS zones: a
+network in each region whose range `customer.yaml`'s `network.regions` gives, peered with its hub both ways. So are
+the subnets `platform_network_subnets` adds to a hub, as child resources of the hub module's network: the module leaves
+the network's subnets out of the network itself, so a change to the network keeps them.
 
 Names are written out in each resource, with the suffixes in `naming.tf` (section 3): no naming module and no
 `azurecaf` provider. Platform and vending share a repo: vending finds platform's resources by name with data sources,

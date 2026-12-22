@@ -26,7 +26,7 @@ resource "azapi_resource" "firewall_rules" {
               ruleType        = "ApplicationRule"
               name            = name
               description     = rule.description
-              sourceAddresses = coalesce(rule.from, [local.region_ranges[each.key]])
+              sourceAddresses = coalesce(rule.from, local.firewall_sources[each.key])
               targetFqdns     = rule.fqdns
               fqdnTags        = rule.fqdn_tags
               protocols = [for protocol in rule.protocols : {
@@ -46,7 +46,7 @@ resource "azapi_resource" "firewall_rules" {
               ruleType             = "NetworkRule"
               name                 = name
               description          = rule.description
-              sourceAddresses      = coalesce(rule.from, [local.region_ranges[each.key]])
+              sourceAddresses      = coalesce(rule.from, local.firewall_sources[each.key])
               destinationAddresses = rule.to
               destinationPorts     = rule.ports
               ipProtocols          = rule.protocols

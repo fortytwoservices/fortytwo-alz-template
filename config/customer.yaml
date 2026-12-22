@@ -16,18 +16,33 @@ network:
   address_space: 10.42.0.0/16     # every network in Azure, in every region: must not overlap on-premises
   # regions:                      # each region's part, with a hub in more than one. Left out: primary_region has it all
   #   swedencentral: 10.42.0.0/17   # its hub takes the first /22, its landing zones the rest
-  #   norwayeast: 10.42.128.0/17
+  #   norwayeast:                   # or the long form, to set its platform networks' ranges (docs/configuration.md)
+  #     range: 10.42.128.0/17       # its landing zones' part
+  #     connectivity: 10.42.128.0/24   # the hub, a /24 or larger. Default: the first /22 of range
+  #     management: 10.42.129.0/24  # the management network. Default: none
+  #     identity: 10.42.130.0/25    # the identity network (needs subscriptions.identity). Default: none
 
 github:
   organization: fortytwoservices
   repository: fortytwo-alz-template   # this repo: its workflows sign in to Azure
   plan: enterprise                # enterprise, or team (no reviewers on environments in private repos)
   reviewers:                      # who approves each apply (enterprise): at least one team or user, with access to this repo
-    teams: []
+    teams: []                     # slugs, not names: lowercase, a hyphen for each space ("Platform Team" is platform-team)
     users: []
   require_approval: true          # someone other than its author approves a pull request to main
   admins_bypass: false            # repository admins may merge without that approval
   apply_on_push: true             # a push to main plans and applies; false: it only plans, and a person runs the apply
+  # runner_labels: [self-hosted, linux]   # what every workflow runs on. Default: GitHub's hosted ubuntu-latest
+
+# Optional: private networking, for self-hosted runners (github.runner_labels) that reach the subnet and resolve the
+# Private Link zones (docs/configuration.md, "Private networking"). It covers the state accounts, and each service
+# platform makes with a public endpoint. Two steps: private endpoints first; public access off once the runners use
+# them.
+# private_networking:
+#   private_endpoints: true        # each in the subnet private_endpoints of its region's management network:
+#                                  # platform.tfvars, platform_network_subnets["<region>/management"]
+#   # private_dns_zones_resource_group_id: /subscriptions/<id>/resourceGroups/<group>   # default: platform's zones
+#   public_network_access: false   # they take nothing but their private endpoints. Default true
 
 # Optional: the names of what steps 4 and 5 of docs/launchpad-setup.md made, if not rg-<prefix>-launchpad and
 # st<prefix>launchpadprod in primary_region.
