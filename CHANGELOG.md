@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.25.1](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.25.0...v0.25.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **launchpad:** say that reviewer teams are slugs, with hyphens for spaces ([6832839](https://github.com/fortytwoservices/fortytwo-alz-template/commit/68328399027b8af41d9b5b4a0c2e3120b5f652d8))
+* **launchpad:** say that reviewer teams are slugs, with hyphens for spaces ([d1648d8](https://github.com/fortytwoservices/fortytwo-alz-template/commit/d1648d8ba8bb3e2d7bc9f8dd3c0ebe2ac2a12484))
+
 ## [0.25.0](https://github.com/fortytwoservices/fortytwo-alz-template/compare/v0.24.0...v0.25.0) (2026-12-18)
 
 
