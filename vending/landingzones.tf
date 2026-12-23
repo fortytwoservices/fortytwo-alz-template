@@ -74,7 +74,7 @@ locals {
 
 module "landingzone" {
   source   = "Azure/avm-ptn-alz-sub-vending/azure"
-  version  = "0.4.0"
+  version  = "0.4.1"
   for_each = local.landingzones
 
   location         = each.value.region
