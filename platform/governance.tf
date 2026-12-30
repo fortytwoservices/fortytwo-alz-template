@@ -51,7 +51,7 @@ resource "terraform_data" "architecture" {
 
 module "alz" {
   source  = "Azure/avm-ptn-alz/azurerm"
-  version = "0.24.0"
+  version = "0.24.1"
 
   architecture_name  = "fortytwo" # lib/architecture_definitions/fortytwo.alz_architecture_definition.json
   parent_resource_id = data.azapi_client_config.current.tenant_id
